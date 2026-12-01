@@ -396,7 +396,7 @@ Serverless platforms (Vercel functions, AWS Lambda) aren't a good fit for the **
 | `path` | `'/server-lens'` | Where the embedded dashboard is served |
 | `auth` | none | `{ username, password }` shows the sign-in page; or `(req) => boolean` to plug in your own auth |
 | `dashboard` | `true` | `false` turns off the embedded dashboard (hub reporting only) |
-| `hub` | none | `{ url, key, id?, name?, interval? }` to report to a hub |
+| `hub` | none | `{ url, key, id?, name?, interval? }` to report to a hub (sends every 2 s by default) |
 | `name` | hostname | Display name |
 | `title` | `'Server Lens'` | Dashboard title |
 | `captureConsole` | `true` | Capture `console.*` into live logs |

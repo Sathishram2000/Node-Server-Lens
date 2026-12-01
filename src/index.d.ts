@@ -10,7 +10,7 @@ export interface HubTarget {
   id?: string;
   /** Display name in the hub. Default: `name` option or hostname */
   name?: string;
-  /** Push interval in ms. Default 5000 */
+  /** Push interval in ms. Default 2000 */
   interval?: number;
 }
 

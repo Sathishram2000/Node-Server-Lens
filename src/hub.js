@@ -22,7 +22,8 @@ function createHub(opts = {}) {
   const self = localSource({ id: 'hub', name: opts.name || 'Server Lens Hub', captureConsole: opts.captureConsole !== false });
   const sources = new Map([[self.id, self]]);
   // hub itself is listed last so the first real server is the default view
-  const list = () => [...sources.values()].filter((s) => s !== self).concat(self);
+  const rank = (s) => (s.health() === 'offline' || s.health() === 'down' ? 1 : 0);
+  const list = () => [...sources.values()].filter((s) => s !== self).sort((a, b) => rank(a) - rank(b)).concat(self); // live servers first
   const dash = createDashboard({ base, title: opts.title || 'Server Lens', auth: opts.auth, interval: opts.interval, hub: true, sources: { list, get: (id) => sources.get(id) } });
   dash.watch(self);
 

@@ -96,6 +96,22 @@ test('login: styled page, cookie session, basic auth, logout, throttling', async
   server.close(); server.closeAllConnections(); lens.close();
 });
 
+test('reporter keeps one stable server id even when it starts before the port is known', async () => {
+  const hub = createHub({ key: 'k', dataFile: false, handleSignals: false, captureConsole: false });
+  await new Promise((r) => hub.listen(0, r));
+  const lens = serverLens({ captureConsole: false, dashboard: false, hub: { url: `http://127.0.0.1:${hub.server.address().port}`, key: 'k', interval: 100 } });
+  await new Promise((r) => setTimeout(r, 700)); // several report ticks with no HTTP server yet
+  const app = http.createServer((req, res) => lens(req, res, () => res.end('ok')));
+  await new Promise((r) => app.listen(0, r));
+  await fetch(`http://127.0.0.1:${app.address().port}/x`);
+  await new Promise((r) => setTimeout(r, 700));
+  const agents = [...hub.sources.keys()].filter((id) => id !== 'hub');
+  assert.strictEqual(agents.length, 1, `expected one server, got ${agents}`);
+  assert.ok(agents[0].endsWith(`-${app.address().port}`));
+  assert.strictEqual(hub.sources.get(agents[0]).metrics.total, 1);
+  app.close(); app.closeAllConnections(); lens.close(); hub.close();
+});
+
 // last: instrument() patches http.Server for the whole process
 test('instrument() captures requests on a plain http server and serves the dashboard', async () => {
   const lens = serverLens.instrument({ captureConsole: false });

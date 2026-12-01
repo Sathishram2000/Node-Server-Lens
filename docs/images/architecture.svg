@@ -54,7 +54,7 @@
   </g>
   <path d="M506 300 C 450 320, 450 448, 394 448" stroke="#8c8c93" stroke-width="1.5" fill="none" stroke-dasharray="5 5" marker-end="url(#arrow)"/>
   <g font-size="12" fill="#8c8c93">
-    <text x="414" y="104">every 5 s</text>
+    <text x="414" y="104">every 2 s</text>
     <text x="414" y="476">GET every 30 s</text>
   </g>
 

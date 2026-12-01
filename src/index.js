@@ -87,6 +87,7 @@ function instrument(opts = {}) {
     S.prototype.emit = function (ev, a, b, c) {
       if (ev === 'request') { lens.bind(this); lens(a, b, () => orig.call(this, ev, a, b)); return true; }
       if (ev === 'upgrade' && lens.isWs(a)) { lens.bind(this); lens.handleUpgrade(a, b, c); return true; }
+      if (ev === 'listening') lens.bind(this); // know the port before the first request arrives
       return orig.apply(this, arguments);
     };
   }
@@ -95,18 +96,25 @@ function instrument(opts = {}) {
 }
 
 /** Batches requests, logs and system samples and pushes them to a Server Lens hub. */
-function createReporter({ url, key, id, name, interval = 5000 }, src) {
+function createReporter({ url, key, id, name, interval = 2000 }, src) {
   if (!url) throw new Error('server-lens: hub.url is required');
   const endpoint = `${String(url).replace(/\/+$/, '')}/api/ingest`;
-  let requests = [], logs = [], warned = false, busy = false;
+  let requests = [], logs = [], warned = false, busy = false, serverId = id;
+  const started = Date.now();
   src.logs.on('log', (e) => { logs.push({ ts: e.ts, level: e.level, msg: e.msg }); if (logs.length > 1000) logs.shift(); });
 
   async function flush() {
     if (busy) return;
-    busy = true;
     const info = src.info();
+    // The id must not change once chosen, or the hub shows the server twice. Wait (up to 60s) for the
+    // HTTP server to start listening so the id can include the port.
+    if (!serverId) {
+      if (!info.port && Date.now() - started < 60000) return;
+      serverId = `${info.hostname}-${info.port || 'app'}`.toLowerCase().replace(/[^\w.-]+/g, '-');
+    }
+    busy = true;
     const body = {
-      id: id || `${info.hostname}-${info.port || 'app'}`.toLowerCase().replace(/[^\w.-]+/g, '-'),
+      id: serverId,
       name: name || src.name, info,
       sample: src.metrics.samples[src.metrics.samples.length - 1],
       requests: requests.slice(0, 5000), logs: logs.slice(0, 1000),
