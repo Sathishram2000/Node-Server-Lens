@@ -21,10 +21,10 @@ export interface ServerLensOptions {
   name?: string;
   /** Protect the dashboard with basic auth or a custom check */
   auth?: { username: string; password: string } | ((req: IncomingMessage) => boolean);
-  /** Set false to only report to a hub (no embedded dashboard) */
+  /** In-app dashboard at `path`. Default: on only when no hub is configured */
   dashboard?: boolean;
-  /** Report this server to a Server Lens hub */
-  hub?: HubTarget;
+  /** Report to a hub. Default: from SERVER_LENS_HUB_URL + SERVER_LENS_KEY; false to disable */
+  hub?: HubTarget | false;
   /** Capture console.log/info/warn/error/debug into live logs. Default true */
   captureConsole?: boolean;
   /** Paths (prefix string or RegExp) not to record */

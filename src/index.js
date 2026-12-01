@@ -1,4 +1,7 @@
 'use strict';
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const http = require('http');
 const https = require('https');
 const { normalizePath } = require('./metrics');
@@ -7,13 +10,38 @@ const { createDashboard, normBase } = require('./dashboard');
 const { createHub } = require('./hub');
 
 /**
+ * Options not passed in code come from the environment:
+ *   SERVER_LENS_HUB_URL + SERVER_LENS_KEY  → report to that hub (and no dashboard inside the app)
+ *   SERVER_LENS_USER + SERVER_LENS_PASS    → login for the in-app dashboard, when it is on
+ *   SERVER_LENS_NAME                       → display name (default: package.json name, then hostname)
+ */
+function resolveOptions(opts) {
+  const env = process.env;
+  const hub = opts.hub !== undefined ? opts.hub || null
+    : env.SERVER_LENS_HUB_URL ? { url: env.SERVER_LENS_HUB_URL, key: env.SERVER_LENS_KEY || '' } : null;
+  const auth = opts.auth !== undefined ? opts.auth
+    : env.SERVER_LENS_USER && env.SERVER_LENS_PASS ? { username: env.SERVER_LENS_USER, password: env.SERVER_LENS_PASS } : undefined;
+  return {
+    ...opts, hub, auth,
+    name: opts.name || env.SERVER_LENS_NAME || packageName() || os.hostname(),
+    dashboard: opts.dashboard !== undefined ? opts.dashboard : !hub, // with a hub, watch it there
+  };
+}
+
+function packageName() {
+  try { return JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')).name || ''; } catch { return ''; }
+}
+
+/**
  * Create a Server Lens agent. It is an Express/Connect-style middleware:
  *   app.use(serverLens())
  * plain node http:
  *   http.createServer((req, res) => lens(req, res, () => handler(req, res)))
  * or, for any Node server (Next.js, Fastify, Koa, NestJS…), use serverLens.instrument().
  */
-function serverLens(opts = {}) {
+function serverLens(options = {}) {
+  const opts = resolveOptions(options);
+  if (opts.hub && !opts.hub.key) process.emitWarning('server-lens: SERVER_LENS_KEY is not set; the hub will reject this server.');
   const base = normBase(opts.path);
   const ignore = opts.ignore || [];
   const src = localSource({ name: opts.name, captureConsole: opts.captureConsole !== false, maxLogs: opts.maxLogs, maxRoutes: opts.maxRoutes, maxRecent: opts.maxRecent });

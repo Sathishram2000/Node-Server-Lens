@@ -112,6 +112,31 @@ test('reporter keeps one stable server id even when it starts before the port is
   app.close(); app.closeAllConnections(); lens.close(); hub.close();
 });
 
+test('env-only setup: 4 values connect the app to the hub, no dashboard inside the app', async () => {
+  const hub = createHub({ key: 'env-key', auth: { username: 'admin', password: 'p' }, dataFile: false, handleSignals: false, captureConsole: false });
+  await new Promise((r) => hub.listen(0, r));
+  Object.assign(process.env, { SERVER_LENS_USER: 'admin', SERVER_LENS_PASS: 'p', SERVER_LENS_HUB_URL: `http://127.0.0.1:${hub.server.address().port}`, SERVER_LENS_KEY: 'env-key', SERVER_LENS_NAME: 'env-app' });
+  try {
+    const lens = serverLens({ captureConsole: false, hub: { ...{ url: process.env.SERVER_LENS_HUB_URL, key: process.env.SERVER_LENS_KEY }, interval: 100 } });
+    const plain = serverLens({ captureConsole: false }); // nothing passed in code at all
+    const app = http.createServer((req, res) => lens(req, res, () => res.end('from app')));
+    await new Promise((r) => app.listen(0, r));
+    const base = `http://127.0.0.1:${app.address().port}`;
+    assert.strictEqual(await (await fetch(`${base}/server-lens`)).text(), 'from app'); // no in-app dashboard
+    await fetch(`${base}/orders/1`);
+    await new Promise((r) => setTimeout(r, 600));
+    const agents = [...hub.sources.values()].filter((s) => s.id !== 'hub');
+    assert.strictEqual(agents.length, 1);
+    assert.strictEqual(agents[0].name, 'env-app');
+    assert.ok(agents[0].metrics.routes.has('GET /orders/:id'));
+    assert.strictEqual(plain.snapshot(), null); // env hub config also turns the dashboard off when no options are passed
+    app.close(); app.closeAllConnections(); lens.close(); plain.close();
+  } finally {
+    for (const k of ['SERVER_LENS_USER', 'SERVER_LENS_PASS', 'SERVER_LENS_HUB_URL', 'SERVER_LENS_KEY', 'SERVER_LENS_NAME']) delete process.env[k];
+    hub.close();
+  }
+});
+
 // last: instrument() patches http.Server for the whole process
 test('instrument() captures requests on a plain http server and serves the dashboard', async () => {
   const lens = serverLens.instrument({ captureConsole: false });

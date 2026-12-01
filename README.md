@@ -21,38 +21,49 @@
 
 **Server Lens** gives any backend a live monitoring dashboard: server status and IPs, streaming logs, request traffic with week / month / year history, per-endpoint API stats and uptime checks.
 
-Use it two ways:
+Setup is **4 values**. Put the same four in your hub and in every app you want to watch:
 
-| | **Embedded** | **Hub** |
-| --- | --- | --- |
-| What | A dashboard inside your app at `/server-lens` | One dashboard for many servers, hosted anywhere |
-| Setup | `app.use(serverLens())` | `npx node-server-lens` + point servers at it |
-| History | Since the app started | Up to ~13 months, saved to disk |
-| Best for | One app, local dev, quick checks | Teams, production, many services |
+```bash
+SERVER_LENS_USER=admin                        # hub login
+SERVER_LENS_PASS=a-strong-password            # hub login
+SERVER_LENS_HUB_URL=https://lens.example.com  # where your hub runs
+SERVER_LENS_KEY=a-long-random-key             # servers must send this to be accepted
+```
 
-No database, no build step, one dependency (`ws`). Works with **Express, Next.js, Fastify, Koa, NestJS, Hapi, plain Node**, and **any other language** over HTTP.
+No database, no build step, one dependency (`ws`). Works with **Next.js, Express, Fastify, Koa, NestJS, Hapi, plain Node**, and **any other language** over HTTP.
 
 ## ⚡ Quick start
 
-**1. Install**
+**1. Start the hub** in a folder with a `.env` file containing the 4 values. It reads them, signs you in with `SERVER_LENS_USER` and `SERVER_LENS_PASS`, and listens on the port in `SERVER_LENS_HUB_URL`:
+
+```bash
+npx node-server-lens
+```
+
+Generate a key with `openssl rand -hex 24`. For hosting it properly, see [Host the hub](#-host-the-hub).
+
+**2. Connect an app.** Install the package:
 
 ```bash
 npm install node-server-lens
 ```
 
-**2. Add one line before your routes**
+Add the connection code for your framework:
 
-```js
-const serverLens = require('node-server-lens');
+| Framework | Connection code |
+| --- | --- |
+| **Next.js** | `instrumentation.ts`: `export async function register() { if (process.env.NEXT_RUNTIME === 'nodejs') (await import('node-server-lens')).instrument(); }`<br>and in `next.config`: `serverExternalPackages: ['node-server-lens']` |
+| **Express / NestJS** | `app.use(require('node-server-lens')());` before your routes |
+| **Fastify, Koa, Hapi, any Node** | `require('node-server-lens').instrument();` at the top of your entry file |
+| **Other languages** | [HTTP ingest API](#ingest-schema) |
 
-app.use(serverLens());
-```
+Put the same 4 values in the app's `.env` (`.env.local` for Next.js) and restart it.
 
-**3. Open** `http://localhost:3000/server-lens` (use your app's port).
+**3. Open your hub URL and sign in.** The app shows up within a few seconds. Repeat step 2 for every server you want to watch.
 
-That's it. Using Next.js, Fastify or Koa instead? See [Connect your servers](#-connect-your-servers).
-
-> **Try it without your own project:** `git clone https://github.com/Sathishram2000/Node-Server-Lens.git && cd Node-Server-Lens && npm install && npm run demo`, then open http://localhost:4000. The demo runs a hub, two sample APIs and an uptime check, with a year of sample history.
+> **No hub?** Leave out `SERVER_LENS_HUB_URL` and the app serves its own dashboard at `/server-lens` instead (signed in with `SERVER_LENS_USER` / `SERVER_LENS_PASS`). That's handy for local development.
+>
+> **Try it without your own project:** `git clone https://github.com/Sathishram2000/Node-Server-Lens.git && cd Node-Server-Lens && npm install && npm run demo`, then open http://localhost:4000.
 
 ## 🤖 Set up with an AI coding agent
 
@@ -63,45 +74,39 @@ Add Server Lens monitoring (npm package "node-server-lens", docs: https://github
 
 1. Detect the backend framework and language from the project files.
 2. If it runs on Node.js, install "node-server-lens" with the package manager that matches the lockfile (npm, pnpm, yarn or bun).
-3. Wire it up, matching the project's module style (ESM import or CommonJS require) and TypeScript if used:
-   - Express, Connect, or NestJS on the Express adapter: in the file that creates the app, add
-     app.use(serverLens({ ...options })) BEFORE any routes.
-   - Next.js: create instrumentation.ts (in src/ if the project uses src/, otherwise the project root) with
-     export async function register() {
-       if (process.env.NEXT_RUNTIME === 'nodejs') {
-         const { instrument } = await import('node-server-lens');
-         instrument({ ...options });
+3. Add the connection code. It needs no options: the package reads its settings from environment variables.
+   Match the project's module style (ESM import or CommonJS require) and use TypeScript if the project does.
+   - Next.js: create instrumentation.ts (in src/ if the project uses src/, otherwise the project root):
+       export async function register() {
+         if (process.env.NEXT_RUNTIME === 'nodejs') (await import('node-server-lens')).instrument();
        }
-     }
+     If instrumentation.ts already exists, add that line inside its register() function.
      Then add 'node-server-lens' to serverExternalPackages in next.config
      (Next.js 14: experimental.serverComponentsExternalPackages).
+   - Express, Connect, or NestJS on the Express adapter: in the file that creates the app, add
+     app.use(require('node-server-lens')()) BEFORE any routes.
    - Fastify, Koa, Hapi, plain http/https, or any other Node server: at the very top of the entry file,
-     before the server starts, call require('node-server-lens').instrument({ ...options })
-     (or the ESM import equivalent).
+     before the server starts, call require('node-server-lens').instrument().
    - Not Node.js (Python, Go, PHP, Ruby, Java, .NET...): do not install the npm package. Add a small
      middleware that records method, route pattern, path, status, duration in ms, client IP and timestamp
      for each request, batches them, and POSTs them every 5 seconds to `${SERVER_LENS_HUB_URL}/api/ingest`
      with the header "Authorization: Bearer ${SERVER_LENS_KEY}", using the JSON format in the
      "HTTP ingest API" section of the docs. Only run it when both variables are set, and never let a
      failed POST break a request.
-4. Options to pass (Node.js):
-   - name: this project's name
-   - auth: { username: process.env.SERVER_LENS_USER, password: process.env.SERVER_LENS_PASS },
-     only when both variables are set (otherwise leave auth out)
-   - hub: { url: process.env.SERVER_LENS_HUB_URL, key: process.env.SERVER_LENS_KEY },
-     only when SERVER_LENS_HUB_URL is set
-5. Add SERVER_LENS_USER, SERVER_LENS_PASS, SERVER_LENS_HUB_URL and SERVER_LENS_KEY with empty values to
-   .env.example (create it if missing). Never commit real secrets.
-6. Start the app, request /server-lens, and confirm it returns HTTP 200. Tell me the dashboard URL and
-   which files you changed.
+4. Add these 4 variables with empty values to .env.example (create it if missing), and tell me to fill
+   them in my real env file (.env.local for Next.js, .env otherwise). Never commit real secrets.
+     SERVER_LENS_USER=
+     SERVER_LENS_PASS=
+     SERVER_LENS_HUB_URL=
+     SERVER_LENS_KEY=
+5. Tell me which files you changed, and remind me to restart the app after setting the values.
 ```
 
 <details>
 <summary>What the prompt sets up</summary>
 
-- **Node.js apps** get the embedded dashboard at `/server-lens`, plus hub reporting once you set `SERVER_LENS_HUB_URL` and `SERVER_LENS_KEY`.
+- The app reports to your hub as soon as the 4 values are set. It appears in the hub's server switcher under its `package.json` name (override with `SERVER_LENS_NAME`).
 - **Other languages** get a small reporter that sends data to your hub.
-- Login is enabled as soon as you set `SERVER_LENS_USER` and `SERVER_LENS_PASS`.
 - Nothing secret is written to the code; values come from environment variables.
 
 Always review the changes before you commit them.
@@ -133,78 +138,57 @@ Also included: a styled sign-in page with 7-day sessions and a sign-out button, 
 
 ## 🔌 Connect your servers
 
-Keep keys and passwords in environment variables, never in code. Every option is listed in the [reference](#agent-options).
+Every app needs the package, one piece of connection code, and the 4 values in its environment (see [Quick start](#-quick-start)). Optional extras are in the [reference](#agent-options).
 
 <details open>
-<summary><b>Express · Connect · NestJS (Express adapter) · plain Node http</b></summary>
-
-```js
-const serverLens = require('node-server-lens');
-
-app.use(serverLens({
-  name: 'orders-api',
-  auth: { username: 'admin', password: process.env.SERVER_LENS_PASS },          // protect /server-lens
-  hub: { url: 'https://lens.example.com', key: process.env.SERVER_LENS_KEY },  // optional: report to a hub
-}));
-```
-
-Plain Node `http`:
-
-```js
-const http = require('http');
-const lens = require('node-server-lens')();
-
-http.createServer((req, res) => lens(req, res, () => {
-  res.end('ok'); // your handler
-})).listen(3000);
-```
-
-ESM works too: `import serverLens from 'node-server-lens'`.
-</details>
-
-<details>
 <summary><b>Next.js</b></summary>
 
-Works with `next start` and `next dev` (Node.js runtime, App or Pages router).
+Works with `next dev`, `next start` and custom servers (Node.js runtime, App or Pages router).
 
-1. `npm install node-server-lens`
-2. Create `instrumentation.ts` in the project root (or in `src/` if you use it):
+`instrumentation.ts` in the project root (or `src/`):
 
 ```ts
 export async function register() {
-  if (process.env.NEXT_RUNTIME === 'nodejs') {
-    const { instrument } = await import('node-server-lens');
-    instrument({
-      name: 'web',
-      auth: { username: 'admin', password: process.env.SERVER_LENS_PASS! },
-      hub: { url: 'https://lens.example.com', key: process.env.SERVER_LENS_KEY! }, // optional
-    });
-  }
+  if (process.env.NEXT_RUNTIME === 'nodejs') (await import('node-server-lens')).instrument();
 }
 ```
 
-3. Keep the package out of the bundle in `next.config.js`:
+`next.config.js` / `next.config.ts`:
 
 ```js
 module.exports = { serverExternalPackages: ['node-server-lens'] };
 // Next.js 14: module.exports = { experimental: { serverComponentsExternalPackages: ['node-server-lens'] } };
 ```
 
-Pages and API routes are recorded and `/_next/*` assets are skipped. The dashboard is served at `/server-lens` on your Next.js app. Routes on the Edge runtime aren't captured, because they don't run in Node.
+`.env.local`: the 4 values. Restart the dev server after changing them.
+
+Pages and API routes are recorded and `/_next/*` assets are skipped. Edge runtime routes aren't captured, because they don't run in Node.
+</details>
+
+<details>
+<summary><b>Express · Connect · NestJS (Express adapter) · plain Node http</b></summary>
+
+```js
+app.use(require('node-server-lens')()); // before your routes
+```
+
+Plain Node `http`:
+
+```js
+const lens = require('node-server-lens')();
+http.createServer((req, res) => lens(req, res, () => res.end('ok'))).listen(3000);
+```
+
+ESM: `import serverLens from 'node-server-lens'; app.use(serverLens());`
 </details>
 
 <details>
 <summary><b>Fastify · Koa · Hapi · any other Node server</b></summary>
 
-`instrument()` hooks into Node's own `http`/`https` servers, so it works with any framework without touching your routes. Call it once, before the server starts:
+`instrument()` hooks into Node's own `http`/`https` servers, so it works with any framework without touching your routes. Put it at the top of your entry file, before the server starts:
 
 ```js
-require('node-server-lens').instrument({
-  name: 'billing',
-  hub: { url: 'https://lens.example.com', key: process.env.SERVER_LENS_KEY },
-});
-
-// ...then start Fastify / Koa / Hapi as usual
+require('node-server-lens').instrument();
 ```
 </details>
 
@@ -297,6 +281,8 @@ lens.log('warn', 'disk usage at', 91, '%');
 The hub is one Node process that saves history to one JSON file. Give it a **persistent disk**, an **ingest key** and a **login**, and put it behind **HTTPS**.
 
 ```bash
+npx node-server-lens            # reads ./.env (the 4 values)
+# or pass them directly:
 npx node-server-lens --port 4000 --key "$(openssl rand -hex 24)" --user admin --pass 'change-me'
 ```
 
@@ -394,10 +380,10 @@ Serverless platforms (Vercel functions, AWS Lambda) aren't a good fit for the **
 | Option | Default | Description |
 | --- | --- | --- |
 | `path` | `'/server-lens'` | Where the embedded dashboard is served |
-| `auth` | none | `{ username, password }` shows the sign-in page; or `(req) => boolean` to plug in your own auth |
-| `dashboard` | `true` | `false` turns off the embedded dashboard (hub reporting only) |
-| `hub` | none | `{ url, key, id?, name?, interval? }` to report to a hub (sends every 2 s by default) |
-| `name` | hostname | Display name |
+| `hub` | from `SERVER_LENS_HUB_URL` + `SERVER_LENS_KEY` | `{ url, key, id?, name?, interval? }`; `false` turns reporting off |
+| `auth` | from `SERVER_LENS_USER` + `SERVER_LENS_PASS` | Login for the in-app dashboard: `{ username, password }`, or `(req) => boolean` for your own auth |
+| `dashboard` | on only when no hub is set | `true` serves `/server-lens` inside the app even when reporting to a hub |
+| `name` | `SERVER_LENS_NAME`, else `package.json` name, else hostname | Name shown in the hub |
 | `title` | `'Server Lens'` | Dashboard title |
 | `captureConsole` | `true` | Capture `console.*` into live logs |
 | `ignore` | `[]` | Path prefixes or RegExps not to record (`instrument` also skips `/_next/` and `/favicon.ico`) |
@@ -414,7 +400,8 @@ The returned middleware also has `attach(server)`, `log(level, ...args)`, `snaps
 
 | Flag | Environment variable | Default |
 | --- | --- | --- |
-| `--port` | `PORT` | `4000` |
+| `--env` | | `./.env` if it exists (loads the `SERVER_LENS_*` values; Node 20.12+) |
+| `--port` | `PORT` | the port in `SERVER_LENS_HUB_URL`, else `4000` |
 | `--host` | `HOST` | `0.0.0.0` |
 | `--key` | `SERVER_LENS_KEY` | random for each run (printed at start) |
 | `--user` / `--pass` | `SERVER_LENS_USER` / `SERVER_LENS_PASS` | none (open) |

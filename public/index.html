@@ -465,15 +465,22 @@ dialog input.in:focus{border-color:rgba(211,127,246,.6)}
   <p class="muted">Pick how this server should report to the hub.</p>
   <div class="seg" id="addTabs"><button data-t="node" class="on">Node.js / Express</button><button data-t="next">Next.js</button><button data-t="url">Any URL</button><button data-t="api">Other languages</button></div>
   <div data-p="node">
-    <div class="step">1 · Install the agent</div><pre>npm install node-server-lens</pre>
-    <div class="step">2 · Add it before your routes (Express, NestJS or plain http). Fastify, Koa or Hapi: use <span class="mono">instrument()</span> as in the Next.js tab</div>
-    <pre id="snipNode"></pre>
+    <div class="step">1 · Install</div><pre>npm install node-server-lens</pre>
+    <div class="step">2 · Add one line before your routes (Express, NestJS, plain http)</div>
+    <pre>app.use(require('node-server-lens')());</pre>
+    <div class="step">Fastify, Koa, Hapi or anything else: put this at the top of your entry file instead</div>
+    <pre>require('node-server-lens').instrument();</pre>
+    <div class="step">3 · Add these values to the app's <span class="mono">.env</span> and restart it</div>
+    <pre class="snipEnv"></pre>
   </div>
   <div data-p="next" hidden>
-    <div class="step">1 · <span class="mono">npm install node-server-lens</span>, then add <span class="mono">instrumentation.ts</span> at the project root</div>
+    <div class="step">1 · Install</div><pre>npm install node-server-lens</pre>
+    <div class="step">2 · Create <span class="mono">instrumentation.ts</span> in the project root (or <span class="mono">src/</span>)</div>
     <pre id="snipNext"></pre>
-    <div class="step">2 · Keep it out of the bundle in <span class="mono">next.config.js</span></div>
-    <pre>module.exports = { serverExternalPackages: ['node-server-lens'] };</pre>
+    <div class="step">3 · In <span class="mono">next.config</span>, keep it out of the bundle</div>
+    <pre>serverExternalPackages: ['node-server-lens'],</pre>
+    <div class="step">4 · Add these values to <span class="mono">.env.local</span> and restart</div>
+    <pre class="snipEnv"></pre>
   </div>
   <form data-p="url" hidden id="urlForm">
     <p class="muted">No code needed. The hub checks the URL every 30 seconds and tracks uptime and response time: works for Python, Go, PHP, Java, Rails, static sites, anything with HTTP.</p>
@@ -874,20 +881,13 @@ $('fleet').addEventListener('keydown', (e) => {
 
 /* ---------- connect dialog ---------- */
 const hubUrl = location.origin + CFG.base;
-$('snipNode').textContent = `const serverLens = require('node-server-lens');
-
-app.use(serverLens({
-  name: 'orders-api',
-  hub: { url: '${hubUrl}', key: process.env.SERVER_LENS_KEY },
-}));`;
+const envVals = `SERVER_LENS_USER=your-hub-username
+SERVER_LENS_PASS=your-hub-password
+SERVER_LENS_HUB_URL=${hubUrl}
+SERVER_LENS_KEY=your-hub-key`;
+document.querySelectorAll('.snipEnv').forEach((el) => (el.textContent = envVals));
 $('snipNext').textContent = `export async function register() {
-  if (process.env.NEXT_RUNTIME === 'nodejs') {
-    const { instrument } = await import('node-server-lens');
-    instrument({
-      name: 'web',
-      hub: { url: '${hubUrl}', key: process.env.SERVER_LENS_KEY },
-    });
-  }
+  if (process.env.NEXT_RUNTIME === 'nodejs') (await import('node-server-lens')).instrument();
 }`;
 $('snipApi').textContent = `curl -X POST ${hubUrl}/api/ingest \\
   -H "Authorization: Bearer $SERVER_LENS_KEY" \\
