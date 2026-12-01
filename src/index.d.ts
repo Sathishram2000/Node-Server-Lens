@@ -4,8 +4,11 @@ import type { Duplex } from 'stream';
 export interface HubTarget {
   /** Base URL of your Server Lens hub, e.g. https://lens.example.com */
   url: string;
-  /** Ingest key (SERVER_LENS_KEY on the hub) */
-  key: string;
+  /** Hub login (SERVER_LENS_USER / SERVER_LENS_PASS), used to sign reports */
+  username?: string;
+  password?: string;
+  /** Legacy ingest key; only for hubs started with --key */
+  key?: string;
   /** Stable id for this server. Default: `<hostname>-<port>` */
   id?: string;
   /** Display name in the hub. Default: `name` option or hostname */
@@ -23,7 +26,7 @@ export interface ServerLensOptions {
   auth?: { username: string; password: string } | ((req: IncomingMessage) => boolean);
   /** In-app dashboard at `path`. Default: on only when no hub is configured */
   dashboard?: boolean;
-  /** Report to a hub. Default: from SERVER_LENS_HUB_URL + SERVER_LENS_KEY; false to disable */
+  /** Report to a hub. Default: from SERVER_LENS_HUB_URL + SERVER_LENS_USER/PASS; false to disable */
   hub?: HubTarget | false;
   /** Capture console.log/info/warn/error/debug into live logs. Default true */
   captureConsole?: boolean;
@@ -48,7 +51,8 @@ export interface ServerLens {
 }
 
 export interface HubOptions {
-  key: string;
+  /** Legacy: also accept reports sent with this Bearer key. Agents normally sign in with `auth`. */
+  key?: string;
   path?: string;
   title?: string;
   name?: string;

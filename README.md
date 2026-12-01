@@ -21,35 +21,38 @@
 
 **Server Lens** gives any backend a live monitoring dashboard: server status and IPs, streaming logs, request traffic with week / month / year history, per-endpoint API stats and uptime checks.
 
-Setup is **4 values**. Put the same four in your hub and in every app you want to watch:
+Setup is **one login**. The same username and password sign you in to the hub and let your servers report to it:
+
+**Hub** `.env`:
 
 ```bash
-SERVER_LENS_USER=admin                        # hub login
-SERVER_LENS_PASS=a-strong-password            # hub login
-SERVER_LENS_HUB_URL=https://lens.example.com  # where your hub runs
-SERVER_LENS_KEY=a-long-random-key             # servers must send this to be accepted
+SERVER_LENS_USER=admin                        # login, same on hub and servers
+SERVER_LENS_PASS=a-strong-password
+SERVER_LENS_MONGO_URL=mongodb+srv://...       # optional: keep history in MongoDB
 ```
 
-Two optional values:
+**Each server (app)** `.env`:
 
 ```bash
-SERVER_LENS_NAME=Shop API                     # in an app: the exact name the hub shows for it
-SERVER_LENS_MONGO_URL=mongodb+srv://...       # in the hub: keep history in MongoDB
+SERVER_LENS_USER=admin                        # same as the hub
+SERVER_LENS_PASS=a-strong-password            # same as the hub
+SERVER_LENS_HUB_URL=https://lens.example.com  # where your hub runs (servers only)
+SERVER_LENS_NAME=Shop API                     # optional: the name the hub shows (servers only)
 ```
 
-Without `SERVER_LENS_NAME`, the name comes from the app's `package.json` `name`, then the machine's hostname. Without `SERVER_LENS_MONGO_URL`, the hub saves history to a local JSON file, which is **lost on restart** on hosts without a persistent disk (see [Where history is stored](#-where-history-is-stored)).
+A server whose username or password doesn't match the hub's is rejected. Without `SERVER_LENS_NAME`, the name comes from the app's `package.json` `name`, then the machine's hostname. Without `SERVER_LENS_MONGO_URL`, the hub saves history to a local JSON file, which is **lost on restart** on hosts without a persistent disk (see [Where history is stored](#-where-history-is-stored)).
 
 No database required (MongoDB optional), no build step, one dependency (`ws`). Works with **Next.js, Express, Fastify, Koa, NestJS, Hapi, plain Node**, and **any other language** over HTTP.
 
 ## ⚡ Quick start
 
-**1. Start the hub** in a folder with a `.env` file containing the 4 values. It reads them, signs you in with `SERVER_LENS_USER` and `SERVER_LENS_PASS`, and listens on the port in `SERVER_LENS_HUB_URL`:
+**1. Start the hub** in a folder with a `.env` file containing `SERVER_LENS_USER` and `SERVER_LENS_PASS`. You sign in with them, and it listens on port 4000 (set `PORT` to change it):
 
 ```bash
 npx node-server-lens
 ```
 
-Generate a key with `openssl rand -hex 24`. For hosting it properly, see [Host the hub](#-host-the-hub).
+For hosting it properly, see [Host the hub](#-host-the-hub).
 
 **2. Connect an app.** Install the package:
 
@@ -66,7 +69,7 @@ Add the connection code for your framework:
 | **Fastify, Koa, Hapi, any Node** | `require('node-server-lens').instrument();` at the top of your entry file |
 | **Other languages** | [HTTP ingest API](#ingest-schema) |
 
-Put the same 4 values in the app's `.env` (`.env.local` for Next.js) and restart it.
+Put `SERVER_LENS_USER`, `SERVER_LENS_PASS` (same as the hub), `SERVER_LENS_HUB_URL` and optionally `SERVER_LENS_NAME` in the app's `.env` (`.env.local` for Next.js) and restart it.
 
 **3. Open your hub URL and sign in.** The app shows up within a few seconds. Repeat step 2 for every server you want to watch.
 
@@ -99,16 +102,16 @@ Add Server Lens monitoring (npm package "node-server-lens", docs: https://github
    - Not Node.js (Python, Go, PHP, Ruby, Java, .NET...): do not install the npm package. Add a small
      middleware that records method, route pattern, path, status, duration in ms, client IP and timestamp
      for each request, batches them, and POSTs them every 5 seconds to `${SERVER_LENS_HUB_URL}/api/ingest`
-     with the header "Authorization: Bearer ${SERVER_LENS_KEY}" and `name` set to SERVER_LENS_NAME
+     with HTTP Basic auth using SERVER_LENS_USER and SERVER_LENS_PASS, and `name` set to SERVER_LENS_NAME
      (fall back to the project name, then the hostname), using the JSON format in the
      "HTTP ingest API" section of the docs. Only run it when both variables are set, and never let a
      failed POST break a request.
-4. Add these 4 variables with empty values to .env.example (create it if missing), and tell me to fill
-   them in my real env file (.env.local for Next.js, .env otherwise). Never commit real secrets.
+4. Add these variables with empty values to .env.example (create it if missing), and tell me to fill
+   them in my real env file (.env.local for Next.js, .env otherwise). USER and PASS must match the hub's
+   login. Never commit real secrets.
      SERVER_LENS_USER=
      SERVER_LENS_PASS=
      SERVER_LENS_HUB_URL=
-     SERVER_LENS_KEY=
    Also add this optional line, explaining it sets the name shown in the hub (if empty, the
    package.json name or hostname is used):
      SERVER_LENS_NAME=
@@ -118,7 +121,7 @@ Add Server Lens monitoring (npm package "node-server-lens", docs: https://github
 <details>
 <summary>What the prompt sets up</summary>
 
-- The app reports to your hub as soon as the 4 values are set. It appears in the hub's server switcher under `SERVER_LENS_NAME` if set, else its `package.json` name, else the hostname. Change the value and restart the app to rename it in the hub.
+- The app reports to your hub as soon as `SERVER_LENS_HUB_URL` and the login are set. It appears in the hub's server switcher under `SERVER_LENS_NAME` if set, else its `package.json` name, else the hostname. Change the value and restart the app to rename it in the hub.
 - **Other languages** get a small reporter that sends data to your hub.
 - Nothing secret is written to the code; values come from environment variables.
 
@@ -151,7 +154,7 @@ Also included: the server menu shows where history is stored (MongoDB, or a loca
 
 ## 🔌 Connect your servers
 
-Every app needs the package, one piece of connection code, and the 4 values in its environment (see [Quick start](#-quick-start)). Optional extras are in the [reference](#agent-options).
+Every app needs the package, one piece of connection code, and the server values (login, `SERVER_LENS_HUB_URL`, optional `SERVER_LENS_NAME`) in its environment (see [Quick start](#-quick-start)). Optional extras are in the [reference](#agent-options).
 
 <details open>
 <summary><b>Next.js</b></summary>
@@ -173,7 +176,7 @@ module.exports = { serverExternalPackages: ['node-server-lens'] };
 // Next.js 14: module.exports = { experimental: { serverComponentsExternalPackages: ['node-server-lens'] } };
 ```
 
-`.env.local`: the 4 values. Restart the dev server after changing them.
+`.env.local`: the server values. Restart the dev server after changing them.
 
 Pages and API routes are recorded and `/_next/*` assets are skipped. Edge runtime routes aren't captured, because they don't run in Node.
 </details>
@@ -218,7 +221,7 @@ Send batches of JSON to the hub, for example every 5 seconds:
 
 ```bash
 curl -X POST https://lens.example.com/api/ingest \
-  -H "Authorization: Bearer $SERVER_LENS_KEY" \
+  -u "$SERVER_LENS_USER:$SERVER_LENS_PASS" \
   -H "Content-Type: application/json" \
   -d '{
     "id": "billing-go-1",
@@ -237,7 +240,8 @@ import os, time, threading, requests
 from flask import Flask, request, g
 
 app = Flask(__name__)
-HUB, KEY, buf = os.environ["SERVER_LENS_HUB_URL"] + "/api/ingest", os.environ["SERVER_LENS_KEY"], []
+HUB, buf = os.environ["SERVER_LENS_HUB_URL"] + "/api/ingest", []
+LOGIN = (os.environ["SERVER_LENS_USER"], os.environ["SERVER_LENS_PASS"])
 
 @app.before_request
 def start(): g.t = time.time()
@@ -256,7 +260,7 @@ def flush():
         batch = buf[:]; del buf[:len(batch)]
         try:
             requests.post(HUB, json={"id": "flask-api", "name": "Flask API", "requests": batch},
-                          headers={"Authorization": f"Bearer {KEY}"}, timeout=5)
+                          auth=LOGIN, timeout=5)
         except Exception:
             buf[:0] = batch  # retry next round
 
@@ -291,7 +295,7 @@ lens.log('warn', 'disk usage at', 91, '%');
 
 ## 🚀 Host the hub
 
-The hub is one Node process. Give it somewhere to keep history, an **ingest key** and a **login**, and put it behind **HTTPS**.
+The hub is one Node process. Give it a **login**, somewhere to keep history, and put it behind **HTTPS**.
 
 ### 💾 Where history is stored
 
@@ -315,9 +319,9 @@ Running the hub from a clone of this repo? Use `npm install --no-save mongodb` t
 The database name comes from the URL path (`server_lens` if there is none). The Docker image already includes the driver. Existing history in `server-lens-data.json` is not copied into MongoDB; the hub starts with empty history there. The hub prints which storage it uses at startup, and the server menu in the dashboard shows it too. If MongoDB can't be reached at startup, the hub exits instead of starting empty, so it never overwrites your saved history.
 
 ```bash
-npx node-server-lens            # reads ./.env (the 4 values)
-# or pass them directly:
-npx node-server-lens --port 4000 --key "$(openssl rand -hex 24)" --user admin --pass 'change-me'
+npx node-server-lens            # reads ./.env
+# or pass the values directly:
+npx node-server-lens --port 4000 --user admin --pass 'change-me'
 ```
 
 Click the server name at the top right, then **+ Add server**, at any time for copy-paste snippets with your hub URL filled in.
@@ -329,7 +333,6 @@ Click the server name at the top right, then **+ Add server**, at any time for c
 git clone https://github.com/Sathishram2000/Node-Server-Lens.git && cd Node-Server-Lens
 docker build -t server-lens .
 docker run -d --name server-lens -p 4000:4000 \
-  -e SERVER_LENS_KEY=your-long-random-key \
   -e SERVER_LENS_USER=admin -e SERVER_LENS_PASS=change-me \
   -e SERVER_LENS_MONGO_URL="mongodb+srv://..." \
   -v server-lens-data:/data \
@@ -346,7 +349,6 @@ services:
     build: .
     ports: ["4000:4000"]
     environment:
-      SERVER_LENS_KEY: ${SERVER_LENS_KEY}
       SERVER_LENS_USER: admin
       SERVER_LENS_PASS: ${SERVER_LENS_PASS}
       SERVER_LENS_MONGO_URL: ${SERVER_LENS_MONGO_URL} # optional; without it history goes to the volume
@@ -401,7 +403,7 @@ Any platform that runs a Docker image or a Node process and supports WebSockets 
 | --- | --- |
 | Build | `npm ci --omit=dev && npm install --no-save mongodb`, or use the included `Dockerfile` |
 | Start | `node bin/server-lens.js` |
-| Env vars | `SERVER_LENS_KEY`, `SERVER_LENS_USER`, `SERVER_LENS_PASS`, plus `SERVER_LENS_MONGO_URL` (recommended) |
+| Env vars | `SERVER_LENS_USER`, `SERVER_LENS_PASS`, plus `SERVER_LENS_MONGO_URL` (recommended) |
 | Disk / volume | only without MongoDB: mount at `/data` and set `SERVER_LENS_DATA=/data/server-lens-data.json` |
 | Instances | exactly 1 |
 
@@ -420,8 +422,8 @@ Serverless platforms (Vercel functions, AWS Lambda) aren't a good fit for the **
 | Option | Default | Description |
 | --- | --- | --- |
 | `path` | `'/server-lens'` | Where the embedded dashboard is served |
-| `hub` | from `SERVER_LENS_HUB_URL` + `SERVER_LENS_KEY` | `{ url, key, id?, name?, interval? }`; `false` turns reporting off |
-| `auth` | from `SERVER_LENS_USER` + `SERVER_LENS_PASS` | Login for the in-app dashboard: `{ username, password }`, or `(req) => boolean` for your own auth |
+| `hub` | from `SERVER_LENS_HUB_URL` + `SERVER_LENS_USER` / `SERVER_LENS_PASS` | `{ url, username, password, id?, name?, interval? }`; `false` turns reporting off |
+| `auth` | from `SERVER_LENS_USER` + `SERVER_LENS_PASS` | Login for the in-app dashboard (when no hub is set): `{ username, password }`, or `(req) => boolean` for your own auth |
 | `dashboard` | on only when no hub is set | `true` serves `/server-lens` inside the app even when reporting to a hub |
 | `name` | `SERVER_LENS_NAME`, else `package.json` name, else hostname | Name shown in the hub |
 | `title` | `'Server Lens'` | Dashboard title |
@@ -441,16 +443,15 @@ The returned middleware also has `attach(server)`, `log(level, ...args)`, `snaps
 | Flag | Environment variable | Default |
 | --- | --- | --- |
 | `--env` | | `./.env` if it exists (loads the `SERVER_LENS_*` values; Node 20.12+) |
-| `--port` | `PORT` | the port in `SERVER_LENS_HUB_URL`, else `4000` |
+| `--port` | `PORT` | `4000` |
 | `--host` | `HOST` | `0.0.0.0` |
-| `--key` | `SERVER_LENS_KEY` | random for each run (printed at start) |
-| `--user` / `--pass` | `SERVER_LENS_USER` / `SERVER_LENS_PASS` | none (open) |
+| `--user` / `--pass` | `SERVER_LENS_USER` / `SERVER_LENS_PASS` | none: anyone can view the dashboard and send data |
 | `--mongo` | `SERVER_LENS_MONGO_URL` | none: store in MongoDB (needs `npm install mongodb`) |
 | `--data` | `SERVER_LENS_DATA` | `./server-lens-data.json` (used when `--mongo` is not set) |
 | `--check` | `SERVER_LENS_CHECK` | `30` seconds between uptime checks |
 | `--title` | `SERVER_LENS_TITLE` | `Server Lens` |
 
-From code: `const { createHub } = require('node-server-lens'); createHub({ key, auth, mongoUrl /* or dataFile */ }).listen(4000);`
+From code: `const { createHub } = require('node-server-lens'); createHub({ auth: { username, password }, mongoUrl /* or dataFile */ }).listen(4000);`
 </details>
 
 <details>
@@ -465,7 +466,7 @@ Paths are relative to the dashboard: `/server-lens` for the agent, `/` for the h
 | `GET /api/snapshot?server=<id>` | login | Everything the dashboard shows, as JSON |
 | `GET /api/servers` | login | Server list with status and last-hour stats |
 | `GET /api/logs?server=<id>` | login | Buffered log lines |
-| `POST /api/ingest` | `Bearer <key>` | Hub only: push data ([format](#ingest-schema)) |
+| `POST /api/ingest` | login (Basic) | Hub only: push data ([format](#ingest-schema)) |
 | `POST /api/monitors` | login | Hub only: `{ name, url }` adds an uptime check |
 | `DELETE /api/servers/<id>` | login | Hub only: disconnects a server (deletes its history; agents are refused with `410` until reconnected) |
 | `POST /api/servers/<id>/reconnect` | login | Hub only: lets a disconnected server report again |
@@ -474,12 +475,14 @@ Paths are relative to the dashboard: `/server-lens` for the agent, `/` for the h
 
 ## 🔒 Security
 
-- **Turn on the login** (`auth`, or `SERVER_LENS_USER` + `SERVER_LENS_PASS` on the hub). Logs and server details can contain sensitive data. The agent prints a warning when `NODE_ENV=production` and no login is set.
+- **Turn on the login** (`auth`, or `SERVER_LENS_USER` + `SERVER_LENS_PASS` on the hub). Logs and server details can contain sensitive data. Every server holds the same login, so use a strong password and change it if a server is compromised. The agent prints a warning when `NODE_ENV=production` and no login is set.
 - **How sign-in works:** a sign-in page (not the browser's pop-up) creates a signed, `HttpOnly`, `SameSite=Strict` session cookie that lasts 7 days (`Secure` on HTTPS). Sessions survive restarts; changing the password signs everyone out. After 10 wrong attempts from one IP, sign-in is paused for 15 minutes. Scripts and `curl` can still use HTTP Basic auth.
-- **Use HTTPS** in front of the hub, because the session cookie and the ingest key travel in request headers.
-- The ingest key is checked in constant time. Payloads are size-limited (4 MB), validated and truncated, and the number of tracked routes is capped so URL scanners can't use up memory.
+- **Use HTTPS** in front of the hub, because the session cookie and the login servers send travel in request headers.
+- Logins are checked in constant time. Payloads are size-limited (4 MB), validated and truncated, and the number of tracked routes is capped so URL scanners can't use up memory.
 - The live connection needs a random per-process token that only appears in the logged-in page.
 - Uptime checks make the hub request URLs that logged-in users enter. Only give dashboard access to people you trust.
+
+- **Upgrading from 0.1.6 or earlier:** `SERVER_LENS_KEY` is no longer needed. Update the package in your apps as well as the hub: older apps sign in with the key, and a newer hub only accepts the key if it is still set on the hub.
 
 ## ⚠️ Limitations
 

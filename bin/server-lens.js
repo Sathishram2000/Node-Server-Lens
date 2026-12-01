@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 'use strict';
 const fs = require('fs');
-const crypto = require('crypto');
 const { createHub } = require('../src/hub');
 
 const argv = process.argv.slice(2);
@@ -11,11 +10,10 @@ if (argv.includes('-h') || argv.includes('--help')) {
 Usage: server-lens [hub] [options]
 
   --env <file>      Load settings from this file (default: ./.env if present)
-  --port <n>        Port to listen on            (env PORT, else the port in SERVER_LENS_HUB_URL, else 4000)
+  --port <n>        Port to listen on            (env PORT, default 4000)
   --host <addr>     Interface to bind            (env HOST, default 0.0.0.0)
-  --key <secret>    Ingest key agents must send  (env SERVER_LENS_KEY, generated if empty)
-  --user <name>     Dashboard login username     (env SERVER_LENS_USER)
-  --pass <pass>     Dashboard login password     (env SERVER_LENS_PASS)
+  --user <name>     Login username               (env SERVER_LENS_USER; servers use the same to report)
+  --pass <pass>     Login password               (env SERVER_LENS_PASS)
   --mongo <url>     Store history in MongoDB     (env SERVER_LENS_MONGO_URL; needs: npm install mongodb)
   --data <file>     Without --mongo, history goes to this JSON file (env SERVER_LENS_DATA, default ./server-lens-data.json)
   --check <sec>     URL monitor interval         (env SERVER_LENS_CHECK, default 30)
@@ -38,13 +36,9 @@ const arg = (name, env, def) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : process.env[env] || def;
 };
 
-let key = arg('key', 'SERVER_LENS_KEY');
-if (!key) {
-  key = crypto.randomBytes(18).toString('base64url');
-  console.log(`No ingest key set; generated one for this run: ${key}\nSet SERVER_LENS_KEY to keep it stable across restarts.`);
-}
+const key = arg('key', 'SERVER_LENS_KEY'); // legacy: still accepted from older setups, no longer needed
 const user = arg('user', 'SERVER_LENS_USER'), pass = arg('pass', 'SERVER_LENS_PASS');
-if (!user) console.warn('Warning: the dashboard has no login. Set SERVER_LENS_USER and SERVER_LENS_PASS before exposing it publicly.');
+if (!user) console.warn('Warning: no login set, so anyone can open the dashboard and send data. Set SERVER_LENS_USER and SERVER_LENS_PASS before exposing it publicly.');
 
 let urlPort;
 try { urlPort = new URL(process.env.SERVER_LENS_HUB_URL).port; } catch { /* not set */ }

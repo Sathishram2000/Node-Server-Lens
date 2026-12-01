@@ -112,12 +112,12 @@ test('reporter keeps one stable server id even when it starts before the port is
   app.close(); app.closeAllConnections(); lens.close(); hub.close();
 });
 
-test('env-only setup: 4 values connect the app to the hub, no dashboard inside the app', async () => {
-  const hub = createHub({ key: 'env-key', auth: { username: 'admin', password: 'p' }, dataFile: false, handleSignals: false, captureConsole: false });
+test('env-only setup: USER/PASS + HUB_URL connect the app to the hub, no key, no dashboard inside the app', async () => {
+  const hub = createHub({ auth: { username: 'admin', password: 'p' }, dataFile: false, handleSignals: false, captureConsole: false });
   await new Promise((r) => hub.listen(0, r));
-  Object.assign(process.env, { SERVER_LENS_USER: 'admin', SERVER_LENS_PASS: 'p', SERVER_LENS_HUB_URL: `http://127.0.0.1:${hub.server.address().port}`, SERVER_LENS_KEY: 'env-key', SERVER_LENS_NAME: 'env-app' });
+  Object.assign(process.env, { SERVER_LENS_USER: 'admin', SERVER_LENS_PASS: 'p', SERVER_LENS_HUB_URL: `http://127.0.0.1:${hub.server.address().port}`, SERVER_LENS_NAME: 'env-app' });
   try {
-    const lens = serverLens({ captureConsole: false, hub: { ...{ url: process.env.SERVER_LENS_HUB_URL, key: process.env.SERVER_LENS_KEY }, interval: 100 } });
+    const lens = serverLens({ captureConsole: false, hub: { url: process.env.SERVER_LENS_HUB_URL, username: 'admin', password: 'p', interval: 100 } });
     const plain = serverLens({ captureConsole: false }); // nothing passed in code at all
     const app = http.createServer((req, res) => lens(req, res, () => res.end('from app')));
     await new Promise((r) => app.listen(0, r));
@@ -132,9 +132,13 @@ test('env-only setup: 4 values connect the app to the hub, no dashboard inside t
     assert.strictEqual(plain.snapshot(), null); // env hub config also turns the dashboard off when no options are passed
     const listed = await (await fetch(`${process.env.SERVER_LENS_HUB_URL}/api/servers`, { headers: { authorization: 'Basic ' + Buffer.from('admin:p').toString('base64') } })).json();
     assert.deepStrictEqual(listed.map((x) => x.name), ['env-app']); // the hub's own entry is hidden once a server is connected
+    const ingest = (auth) => fetch(`${process.env.SERVER_LENS_HUB_URL}/api/ingest`, { method: 'POST', headers: auth ? { authorization: auth } : {}, body: '{"id":"x"}' }).then((r) => r.status);
+    assert.strictEqual(await ingest('Basic ' + Buffer.from('admin:wrong').toString('base64')), 401);
+    assert.strictEqual(await ingest(), 401);
+    assert.strictEqual(await ingest('Bearer anything'), 401); // no key configured, so no Bearer bypass
     app.close(); app.closeAllConnections(); lens.close(); plain.close();
   } finally {
-    for (const k of ['SERVER_LENS_USER', 'SERVER_LENS_PASS', 'SERVER_LENS_HUB_URL', 'SERVER_LENS_KEY', 'SERVER_LENS_NAME']) delete process.env[k];
+    for (const k of ['SERVER_LENS_USER', 'SERVER_LENS_PASS', 'SERVER_LENS_HUB_URL', 'SERVER_LENS_NAME']) delete process.env[k];
     hub.close();
   }
 });

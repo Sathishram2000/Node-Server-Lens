@@ -1013,13 +1013,13 @@ const hubUrl = location.origin + CFG.base;
 const envVals = `SERVER_LENS_USER=your-hub-username
 SERVER_LENS_PASS=your-hub-password
 SERVER_LENS_HUB_URL=${hubUrl}
-SERVER_LENS_KEY=your-hub-key`;
+SERVER_LENS_NAME=My API   # optional: name shown in the hub`;
 document.querySelectorAll('.snipEnv').forEach((el) => (el.textContent = envVals));
 $('snipNext').textContent = `export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') (await import('node-server-lens')).instrument();
 }`;
 $('snipApi').textContent = `curl -X POST ${hubUrl}/api/ingest \\
-  -H "Authorization: Bearer $SERVER_LENS_KEY" \\
+  -u "$SERVER_LENS_USER:$SERVER_LENS_PASS" \\
   -H "Content-Type: application/json" \\
   -d '{
     "id": "billing-go-1",

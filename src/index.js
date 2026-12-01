@@ -11,14 +11,14 @@ const { createHub } = require('./hub');
 
 /**
  * Options not passed in code come from the environment:
- *   SERVER_LENS_HUB_URL + SERVER_LENS_KEY  → report to that hub (and no dashboard inside the app)
- *   SERVER_LENS_USER + SERVER_LENS_PASS    → login for the in-app dashboard, when it is on
+ *   SERVER_LENS_HUB_URL                    → report to that hub (and no dashboard inside the app)
+ *   SERVER_LENS_USER + SERVER_LENS_PASS    → the hub login, used to sign reports (and for the in-app dashboard, when it is on)
  *   SERVER_LENS_NAME                       → display name (default: package.json name, then hostname)
  */
 function resolveOptions(opts) {
   const env = process.env;
   const hub = opts.hub !== undefined ? opts.hub || null
-    : env.SERVER_LENS_HUB_URL ? { url: env.SERVER_LENS_HUB_URL, key: env.SERVER_LENS_KEY || '' } : null;
+    : env.SERVER_LENS_HUB_URL ? { url: env.SERVER_LENS_HUB_URL, username: env.SERVER_LENS_USER, password: env.SERVER_LENS_PASS, key: env.SERVER_LENS_KEY } : null;
   const auth = opts.auth !== undefined ? opts.auth
     : env.SERVER_LENS_USER && env.SERVER_LENS_PASS ? { username: env.SERVER_LENS_USER, password: env.SERVER_LENS_PASS } : undefined;
   return {
@@ -41,7 +41,7 @@ function packageName() {
  */
 function serverLens(options = {}) {
   const opts = resolveOptions(options);
-  if (opts.hub && !opts.hub.key) process.emitWarning('server-lens: SERVER_LENS_KEY is not set; the hub will reject this server.');
+  if (opts.hub && !opts.hub.key && !(opts.hub.username && opts.hub.password)) process.emitWarning('server-lens: SERVER_LENS_USER / SERVER_LENS_PASS are not set; a hub with a login will reject this server.');
   const base = normBase(opts.path);
   const ignore = opts.ignore || [];
   const src = localSource({ name: opts.name, captureConsole: opts.captureConsole !== false, maxLogs: opts.maxLogs, maxRoutes: opts.maxRoutes, maxRecent: opts.maxRecent });
@@ -124,9 +124,10 @@ function instrument(opts = {}) {
 }
 
 /** Batches requests, logs and system samples and pushes them to a Server Lens hub. */
-function createReporter({ url, key, id, name, interval = 2000 }, src) {
+function createReporter({ url, key, username, password, id, name, interval = 2000 }, src) {
   if (!url) throw new Error('server-lens: hub.url is required');
   const endpoint = `${String(url).replace(/\/+$/, '')}/api/ingest`;
+  const authorization = key ? `Bearer ${key}` : username ? 'Basic ' + Buffer.from(`${username}:${password || ''}`).toString('base64') : undefined;
   let requests = [], logs = [], warned = false, busy = false, serverId = id, pausedUntil = 0;
   const started = Date.now();
   src.logs.on('log', (e) => { if (pausedUntil) return; logs.push({ ts: e.ts, level: e.level, msg: e.msg }); if (logs.length > 1000) logs.shift(); });
@@ -150,7 +151,7 @@ function createReporter({ url, key, id, name, interval = 2000 }, src) {
     try {
       const res = await fetch(endpoint, {
         method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(8000),
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${key || ''}` },
+        headers: { 'content-type': 'application/json', ...(authorization && { authorization }) },
       });
       if (res.status === 410) { // disconnected in the hub: send nothing, check again in a minute
         requests = []; logs = [];
@@ -158,6 +159,7 @@ function createReporter({ url, key, id, name, interval = 2000 }, src) {
         pausedUntil = Date.now() + 60000;
         return;
       }
+      if (res.status === 401) throw new Error('hub rejected the login: SERVER_LENS_USER / SERVER_LENS_PASS must match the hub');
       if (!res.ok) throw new Error(`hub responded ${res.status}`);
       if (pausedUntil) { pausedUntil = 0; process.stderr.write('server-lens: reconnected to the hub\n'); }
       requests.splice(0, body.requests.length);

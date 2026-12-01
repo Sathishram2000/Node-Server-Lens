@@ -105,6 +105,14 @@ function createHub(opts = {}) {
     });
   }
 
+  // Agents sign reports with the hub login (SERVER_LENS_USER/PASS, HTTP Basic). A legacy key, if set, is still accepted.
+  function canIngest(req) {
+    const h = req.headers.authorization || '';
+    if (key && /^Bearer\s/i.test(h) && safeEqual(h.replace(/^Bearer\s+/i, ''), key)) return true;
+    if (opts.auth) return dash.authorized(req);
+    return !key; // no login and no key: the hub is open (the CLI warns about this)
+  }
+
   async function handler(req, res) {
     const pathname = (req.url || '/').split('?')[0];
     const sub = pathname.startsWith(base) ? pathname.slice(base.length) || '/' : null;
@@ -112,7 +120,7 @@ function createHub(opts = {}) {
     res.once('finish', () => { if (sub && sub.startsWith('/api/ingest')) self.metrics.record({ method: req.method, route: '/api/ingest', status: res.statusCode, ms: Date.now() - start, ip: req.socket.remoteAddress }); });
     try {
       if (sub === '/api/ingest' && req.method === 'POST') {
-        if (!key || !safeEqual((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), key)) return json(res, 401, { error: 'invalid key' });
+        if (!canIngest(req)) return json(res, 401, { error: 'wrong username or password' });
         const [code, out] = ingest(await readBody(req));
         return json(res, code, out);
       }
