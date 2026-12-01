@@ -1,0 +1,357 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; color: #f2f2f4; font-family: Inter, sans-serif; font-weight: 300; font-size: 15px; line-height: 1.4;
+      background: radial-gradient(1650px 1050px at 90% 110%, #262629 0%, transparent 60%), radial-gradient(1200px 750px at 30% -10%, #17171a 0%, transparent 60%), #0b0b0c;
+      --line: rgba(255,255,255,.075); --line2: rgba(255,255,255,.12); --muted: #8c8c93; --dim: #5c5c63; --purple: #d37ff6; --purple2: #a957d8; --lime: #c2ec44;
+      --green: #4fd16b; --greenbg: rgba(70,200,100,.12); --red: #ff5d72; --redbg: rgba(255,80,100,.13); --amber: #f3b545; --amberbg: rgba(243,181,69,.13);
+      --mono: 'JetBrains Mono', monospace; }
+    #ap-grain { position: absolute; inset: 0; opacity: .07; mix-blend-mode: overlay; pointer-events: none;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+    #ap-cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+    #ap-ui { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform: scale(1.5); transform-origin: 0 0; }
+
+    /* ---- copied from public/index.html ---- */
+    #ap-ui aside { position: absolute; left: 0; top: 0; width: 288px; height: 720px; padding: 26px 24px 24px; }
+    .brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 46px; }
+    .brand .logo { display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 400; letter-spacing: -.02em; white-space: nowrap; }
+    .mark { width: 30px; height: 30px; flex: none; }
+    .nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav .ni, .nav .grp { display: flex; align-items: center; gap: 14px; padding: 12px 2px; color: var(--muted); font-size: 17px; }
+    .nav svg { width: 22px; height: 22px; flex: none; }
+    .sub { position: relative; margin: 0 0 4px 12px; display: flex; flex-direction: column; }
+    .sub::before { content: ""; position: absolute; left: 0; top: -6px; bottom: 22px; border-left: 1px solid var(--line2); }
+    .sub .si { position: relative; padding: 12px 0 12px 32px; font-size: 16px; color: var(--muted); }
+    .sub .si::before { content: ""; position: absolute; left: 0; top: 50%; width: 22px; border-top: 1px solid var(--line2); }
+    #ap-main { position: absolute; left: 312px; top: 22px; width: 936px; height: 698px; }
+    .top { display: flex; align-items: center; justify-content: space-between; height: 56px; margin-bottom: 30px; }
+    .top h1 { position: relative; font-weight: 300; font-size: 40px; letter-spacing: -.025em; width: 420px; height: 56px; }
+    .top h1 span { position: absolute; left: 0; top: 4px; white-space: nowrap; }
+    .who { display: flex; align-items: center; gap: 12px; padding: 9px 20px 9px 10px; border-radius: 999px; border: 1px solid var(--line2); background: rgba(255,255,255,.025); }
+    .avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line2); background: rgba(255,255,255,.06); font-size: 15px; }
+    .who .host { font-size: 17px; white-space: nowrap; }
+    .conn { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
+    .card { position: relative; border-radius: 24px; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.012)); box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 30px 60px -30px rgba(0,0,0,.7); }
+    .card-h { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 22px; }
+    .card-h h2 { font-weight: 300; font-size: 32px; letter-spacing: -.025em; display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+    .tools { display: flex; gap: 10px; align-items: center; }
+    .pad { padding: 30px 36px; }
+    .page { position: absolute; left: 0; top: 86px; width: 936px; }
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; margin-bottom: 22px; }
+    .kpi { padding: 22px 28px 24px; }
+    .kpi .lbl { color: var(--muted); font-size: 15px; margin-bottom: 10px; }
+    .kpi .val { display: flex; align-items: center; gap: 12px; }
+    .kpi .num { font-size: 30px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 999px; font-size: 13px; font-weight: 400; white-space: nowrap; }
+    .badge.up { background: var(--greenbg); color: var(--green); }
+    .badge.down { background: var(--redbg); color: var(--red); }
+    .seg { display: flex; padding: 4px; border-radius: 999px; border: 1px solid var(--line2); background: rgba(0,0,0,.18); }
+    .seg b { padding: 6px 16px; border-radius: 999px; color: var(--muted); font-size: 15px; font-weight: 300; }
+    .seg b.on { background: rgba(255,255,255,.1); color: #f2f2f4; }
+    .chart { display: grid; grid-template-columns: 52px minmax(0, 1fr); }
+    .yaxis { position: relative; height: 250px; }
+    .yaxis span { position: absolute; left: 0; transform: translateY(50%); color: var(--muted); font-size: 15px; }
+    .plot { position: relative; height: 250px; }
+    .plot::before { content: ""; position: absolute; left: 0; right: 0; top: 0; border-top: 1.5px dotted rgba(255,255,255,.14); }
+    .cols { position: absolute; inset: 0; display: flex; }
+    .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; }
+    .bar { width: 62%; border-radius: 999px; transform-origin: 50% 100%; background: linear-gradient(180deg, rgba(201,116,238,.78) 0%, rgba(150,76,192,.42) 55%, rgba(120,60,160,0) 100%); }
+    .col .xl { position: absolute; bottom: -34px; color: var(--muted); font-size: 15px; white-space: nowrap; }
+    #ap-hot { position: absolute; inset: 0; border-radius: 999px; opacity: 0;
+      background: radial-gradient(circle, rgba(255,255,255,.85) 0 .7px, transparent 1.3px) 0 0/9px 11px, radial-gradient(circle, rgba(255,255,255,.5) 0 .6px, transparent 1.2px) 4px 6px/13px 9px, linear-gradient(180deg, #f0b6ff 0%, #d57ff5 45%, #b967e6 100%);
+      box-shadow: 0 0 34px rgba(214,128,250,.5), inset 0 2px 6px rgba(255,255,255,.35); }
+    .tip { position: absolute; z-index: 3; padding: 14px 18px; border-radius: 16px; border: 1px solid var(--line2); background: rgba(20,20,22,.94); box-shadow: 0 20px 40px rgba(0,0,0,.5); white-space: nowrap; }
+    .tip .v { font-size: 19px; display: flex; align-items: center; gap: 8px; }
+    .tip .v::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--purple); }
+    .tip hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
+    .tip .d { color: #d4d4d8; font-size: 16px; }
+    .tip .s { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .search { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--line2); background: rgba(0,0,0,.12); width: 230px; font-size: 15px; color: var(--muted); }
+    .search svg { width: 18px; height: 18px; flex: none; }
+    .search .q { position: relative; flex: 1; height: 21px; }
+    .search .q span { position: absolute; left: 0; top: 0; white-space: pre; }
+    .search .typed { color: #f2f2f4; }
+    .pillbtn { display: inline-flex; align-items: center; gap: 9px; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--line2); background: rgba(0,0,0,.12); color: var(--muted); font-size: 15px; white-space: nowrap; }
+    .pillbtn svg { width: 17px; height: 17px; }
+    .chips { display: flex; gap: 6px; }
+    .chip { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line2); color: var(--muted); font-size: 14px; display: inline-flex; gap: 7px; align-items: center; }
+    .chip.on { background: rgba(255,255,255,.09); color: #f2f2f4; }
+    .chip em { font-style: normal; font-size: 12px; color: var(--muted); }
+    .logbox { position: relative; height: 410px; overflow: hidden; border-radius: 18px; border: 1px solid var(--line); background: rgba(0,0,0,.28); padding: 10px 6px; font-family: var(--mono); font-size: 13px; line-height: 1.55; }
+    .lset { position: absolute; left: 6px; right: 6px; top: 10px; }
+    .lr { display: grid; grid-template-columns: 104px 62px minmax(0, 1fr); gap: 12px; padding: 4px 14px; border-radius: 8px; align-items: start; }
+    .lt { color: var(--dim); }
+    .lp { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; text-align: center; padding: 1px 0; border-radius: 6px; margin-top: 2px; }
+    .lm { white-space: pre-wrap; color: #dadade; }
+    .lv-info .lp { color: var(--lime); background: rgba(194,236,68,.1); }
+    .lv-warn .lp { color: var(--amber); background: var(--amberbg); } .lv-warn .lm { color: #f5d999; }
+    .lv-error .lp { color: var(--red); background: var(--redbg); } .lv-error .lm { color: #ffb0ba; }
+    mark { background: rgba(211,127,246,.35); color: #fff; border-radius: 3px; padding: 0 1px; }
+    .logfoot { position: relative; display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-top: 12px; height: 18px; }
+    .logfoot .c { position: absolute; left: 0; top: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 16px; }
+    th { font-weight: 300; color: var(--muted); font-size: 15px; text-align: left; padding: 4px 6px 14px; white-space: nowrap; }
+    td { padding: 15px 6px; border-top: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    td.path { font-family: var(--mono); font-size: 14px; }
+    .m { display: inline-block; min-width: 66px; text-align: center; font-size: 12px; font-weight: 500; letter-spacing: .04em; padding: 4px 10px; border-radius: 999px; font-family: var(--mono); }
+    .m-GET { color: var(--lime); background: rgba(194,236,68,.1); }
+    .m-POST { color: var(--purple); background: rgba(211,127,246,.12); }
+    .m-PUT { color: #7fa9ff; background: rgba(127,169,255,.13); }
+    .st { display: inline-block; padding: 4px 14px; border-radius: 999px; font-size: 14px; font-weight: 400; border: 1px solid transparent; }
+    .st-2 { color: var(--green); background: var(--greenbg); border-color: rgba(79,209,107,.15); }
+    .st-5 { color: var(--red); background: var(--redbg); border-color: rgba(255,93,114,.15); }
+    .muted { color: var(--muted); } .err { color: var(--red); } .slow { color: var(--amber); } .mono { font-family: var(--mono); font-size: 14px; }
+    .share { display: flex; align-items: center; } .share .track { width: 80px; height: 6px; border-radius: 999px; background: rgba(255,255,255,.07); overflow: hidden; }
+    .share .fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--purple2), var(--purple)); }
+    .tbody-wrap { position: relative; }
+    .tset { position: absolute; left: 0; right: 0; top: 0; }
+    #ap-hl { position: absolute; left: -12px; right: -12px; border-radius: 12px; background: rgba(255,93,114,.09); border: 1px solid rgba(255,93,114,.35); opacity: 0; }
+    #ap-callout { position: absolute; padding: 10px 16px; border-radius: 12px; border: 1px solid rgba(194,236,68,.4); background: linear-gradient(135deg, rgba(116,150,24,.92), rgba(66,86,14,.92)); font-size: 19px; font-weight: 400; white-space: nowrap; color: #f2f2f4; }
+    .menu { position: absolute; right: 0; top: 66px; z-index: 40; width: 400px; padding: 8px; border-radius: 22px; border: 1px solid var(--line2); background: linear-gradient(180deg, #1c1c1f, #151517); box-shadow: 0 30px 60px rgba(0,0,0,.6); transform-origin: 70% 0; }
+    .menu-h { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px 8px; color: var(--muted); font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+    .srvrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 12px 14px; border-radius: 14px; border: 1px solid transparent; }
+    .srvrow.sel { background: rgba(211,127,246,.09); border-color: rgba(211,127,246,.35); }
+    .srvrow .nm { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+    .srvrow .hs { grid-column: 2; color: var(--muted); font-size: 12.5px; }
+    .srvrow .stt { grid-column: 3; grid-row: 1/3; text-align: right; font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .srvrow .stt b { font-weight: 400; color: #f2f2f4; font-size: 14px; }
+    .kind { font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.06); color: var(--muted); font-style: normal; }
+    #ap-cursor { position: absolute; left: 0; top: 0; width: 30px; height: 30px; z-index: 50; transform-origin: 0 0; }
+  </style>
+  <div id="root" data-composition-id="app" data-width="1920" data-height="1080">
+    <div id="ap-cam">
+      <div id="ap-ui">
+        <aside>
+          <div class="brand"><div class="logo"><svg class="mark" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12.5" fill="none" stroke="#c2ec44" stroke-width="5"/><circle cx="16" cy="16" r="4.5" fill="#f2f2f4"/></svg><span>Server Lens</span></div></div>
+          <nav class="nav">
+            <div class="ni" id="ap-n-dash"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><path d="M12 3a9 9 0 0 0-9 9v5a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-5a9 9 0 0 0-9-9Zm-1 11h2v4h-2z"/></svg>Dashboard</div>
+            <div class="ni"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><rect x="3" y="4" width="18" height="7" rx="2.5"/><rect x="3" y="13" width="18" height="7" rx="2.5"/></svg>Server Info</div>
+            <div class="grp"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><rect x="3" y="3" width="18" height="18" rx="5"/></svg>Analytics</div>
+            <div class="sub"><div class="si">Overview</div><div class="si">Traffic</div><div class="si">Status Codes</div></div>
+            <div class="ni" id="ap-n-logs"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3M12 15h5" stroke="#0b0b0c" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>Live Logs</div>
+            <div class="ni" id="ap-n-apis"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><path d="m3 10.5 9-6 9 6-9 6z"/><path d="m3 14.5 9 6 9-6" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></svg>API Endpoints</div>
+            <div class="ni" id="ap-n-req"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><path d="M21 3 3 10.5l7 2.5 2.5 7z"/></svg>Requests</div>
+          </nav>
+        </aside>
+
+        <div id="ap-main">
+          <div class="top">
+            <h1><span id="ap-t-over">Overview</span><span id="ap-t-req">Requests</span><span id="ap-t-logs">Live Logs</span><span id="ap-t-apis">API Endpoints</span></h1>
+            <div style="position:relative">
+              <div class="who" id="ap-who"><span class="avatar">CA</span><span class="host">checkout-api</span><span class="conn"><span class="dot"></span><span>Live</span></span></div>
+              <div class="menu" id="ap-menu">
+                <div class="menu-h"><span>Servers</span><span>4</span></div>
+                <div class="srvrow sel"><span class="dot" id="ap-seldot"></span><div class="nm"><span>checkout-api</span><em class="kind">Agent</em></div><div class="stt"><b>6.4k</b> req/h<br>2.41 s · <span class="err">16.5%</span></div><div class="hs">prod-api-1</div></div>
+                <div class="srvrow"><span class="dot"></span><div class="nm"><span>auth-service</span><em class="kind">Agent</em></div><div class="stt"><b>4.1k</b> req/h<br>88 ms · 0.0%</div><div class="hs">prod-api-2</div></div>
+                <div class="srvrow"><span class="dot"></span><div class="nm"><span>billing (Go)</span><em class="kind">Agent</em></div><div class="stt"><b>1.9k</b> req/h<br>31 ms · 0.1%</div><div class="hs">billing-1</div></div>
+                <div class="srvrow"><span class="dot"></span><div class="nm"><span>marketing site</span><em class="kind">URL</em></div><div class="stt"><b>120</b> req/h<br>210 ms · 0.0%</div><div class="hs">https://example.com</div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Overview -->
+          <div class="page" id="ap-pg-over">
+            <div class="kpis">
+              <div class="card kpi"><div class="lbl">Total Requests</div><div class="val"><span class="num" id="ap-k1">48,212</span><span class="badge up">▲ 12%</span></div></div>
+              <div class="card kpi"><div class="lbl">Avg Response</div><div class="val"><span class="num" id="ap-k2">412 ms</span><span class="badge down">▲ 38%</span></div></div>
+              <div class="card kpi"><div class="lbl">Error Rate</div><div class="val"><span class="num" id="ap-k3">2.2%</span><span class="badge down">▲ 1.9</span></div></div>
+              <div class="card kpi"><div class="lbl">Uptime</div><div class="val"><span class="num" id="ap-k4">99.2%</span><span class="badge up">Online</span></div></div>
+            </div>
+            <div class="card pad" id="ap-traffic">
+              <div class="card-h"><h2>Request Traffic</h2><div class="seg"><b>1h</b><b class="on">24h</b><b>Week</b><b>Month</b><b>Year</b></div></div>
+              <div class="chart">
+                <div class="yaxis"><span style="bottom:0">0</span><span style="bottom:31%">400</span><span style="bottom:62%">800</span><span style="bottom:93%">1.2k</span></div>
+                <div class="plot"><div class="cols" id="ap-cols"></div></div>
+              </div>
+              <div style="height:40px"></div>
+            </div>
+          </div>
+
+          <!-- Requests -->
+          <div class="page" id="ap-pg-req">
+            <div class="card pad">
+              <div class="card-h"><h2>Recent Requests</h2><div class="tools"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search</div><div class="pillbtn" id="ap-erronly"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg>Errors only</div></div></div>
+              <table><thead><tr><th style="width:150px">Time</th><th style="width:110px">Method</th><th>Path</th><th style="width:100px">Status</th><th style="width:110px">Duration</th><th style="width:130px">Client IP</th></tr></thead></table>
+              <div class="tbody-wrap" style="height:425px">
+                <table class="tset" id="ap-req-all"><tbody>
+                  <tr><td class="muted" style="width:150px">02:47:41</td><td style="width:110px"><span class="m m-GET">GET</span></td><td class="path">/api/products</td><td style="width:100px"><span class="st st-2">200</span></td><td style="width:110px">34 ms</td><td class="mono muted" style="width:130px">10.0.4.21</td></tr>
+                  <tr><td class="muted">02:47:40</td><td><span class="m m-POST">POST</span></td><td class="path">/api/checkout</td><td><span class="st st-5">500</span></td><td class="err">8.00 s</td><td class="mono muted">10.0.7.88</td></tr>
+                  <tr><td class="muted">02:47:39</td><td><span class="m m-GET">GET</span></td><td class="path">/api/cart</td><td><span class="st st-2">200</span></td><td>21 ms</td><td class="mono muted">10.0.2.14</td></tr>
+                  <tr><td class="muted">02:47:37</td><td><span class="m m-POST">POST</span></td><td class="path">/api/checkout</td><td><span class="st st-5">500</span></td><td class="err">8.01 s</td><td class="mono muted">10.0.5.30</td></tr>
+                  <tr><td class="muted">02:47:36</td><td><span class="m m-POST">POST</span></td><td class="path">/api/auth/login</td><td><span class="st st-2">200</span></td><td>88 ms</td><td class="mono muted">10.0.9.4</td></tr>
+                  <tr><td class="muted">02:47:34</td><td><span class="m m-GET">GET</span></td><td class="path">/api/orders/9133</td><td><span class="st st-2">200</span></td><td>19 ms</td><td class="mono muted">10.0.4.21</td></tr>
+                  <tr><td class="muted">02:47:33</td><td><span class="m m-POST">POST</span></td><td class="path">/api/checkout</td><td><span class="st st-5">500</span></td><td class="err">8.00 s</td><td class="mono muted">10.0.1.77</td></tr>
+                </tbody></table>
+                <table class="tset" id="ap-req-err"><tbody>
+                  <tr><td class="muted" style="width:150px">02:47:40</td><td style="width:110px"><span class="m m-POST">POST</span></td><td class="path">/api/checkout</td><td style="width:100px"><span class="st st-5">500</span></td><td class="err" style="width:110px">8.00 s</td><td class="mono muted" style="width:130px">10.0.7.88</td></tr>
+                  <tr><td class="muted">02:47:37</td><td><span class="m m-POST">POST</span></td><td class="path">/api/checkout</td><td><span class="st st-5">500</span></td><td class="err">8.01 s</td><td class="mono muted">10.0.5.30</td></tr>
+                  <tr><td class="muted">02:47:33</td><td><span class="m m-POST">POST</span></td><td class="path">/api/checkout</td><td><span class="st st-5">500</span></td><td class="err">8.00 s</td><td class="mono muted">10.0.1.77</td></tr>
+                  <tr><td class="muted">02:47:29</td><td><span class="m m-POST">POST</span></td><td class="path">/api/checkout</td><td><span class="st st-5">500</span></td><td class="err">8.02 s</td><td class="mono muted">10.0.3.12</td></tr>
+                  <tr><td class="muted">02:47:24</td><td><span class="m m-POST">POST</span></td><td class="path">/api/checkout</td><td><span class="st st-5">500</span></td><td class="err">8.00 s</td><td class="mono muted">10.0.8.61</td></tr>
+                  <tr><td class="muted">02:47:18</td><td><span class="m m-POST">POST</span></td><td class="path">/api/checkout</td><td><span class="st st-5">500</span></td><td class="err">8.01 s</td><td class="mono muted">10.0.6.9</td></tr>
+                  <tr><td class="muted">02:47:11</td><td><span class="m m-POST">POST</span></td><td class="path">/api/checkout</td><td><span class="st st-5">500</span></td><td class="err">8.00 s</td><td class="mono muted">10.0.2.40</td></tr>
+                </tbody></table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Logs -->
+          <div class="page" id="ap-pg-logs">
+            <div class="card pad">
+              <div class="card-h"><h2>Live Logs <span class="badge up"><span class="dot" style="width:6px;height:6px"></span>Live</span></h2>
+                <div class="tools"><div class="search" id="ap-lsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><div class="q"><span id="ap-lph">Search logs…</span><span class="typed" id="ap-lq">timeout</span></div></div>
+                  <div class="chips"><span class="chip on">All <em>1000</em></span><span class="chip">Error <em>214</em></span><span class="chip">Warn <em>38</em></span></div></div></div>
+              <div class="logbox">
+                <div class="lset" id="ap-logs-all">
+                  <div class="lr lv-info"><span class="lt">02:47:30.118</span><span class="lp">info</span><span class="lm">GET /api/products 200 34ms</span></div>
+                  <div class="lr lv-info"><span class="lt">02:47:31.402</span><span class="lp">info</span><span class="lm">GET /api/cart 200 21ms</span></div>
+                  <div class="lr lv-warn"><span class="lt">02:47:32.017</span><span class="lp">warn</span><span class="lm">payments: retrying charge (attempt 2)</span></div>
+                  <div class="lr lv-error"><span class="lt">02:47:33.551</span><span class="lp">error</span><span class="lm">POST /api/checkout failed: payment gateway timeout after 8000ms</span></div>
+                  <div class="lr lv-info"><span class="lt">02:47:34.090</span><span class="lp">info</span><span class="lm">GET /api/orders/9133 200 19ms</span></div>
+                  <div class="lr lv-info"><span class="lt">02:47:35.664</span><span class="lp">info</span><span class="lm">POST /api/auth/login 200 88ms</span></div>
+                  <div class="lr lv-error"><span class="lt">02:47:37.240</span><span class="lp">error</span><span class="lm">Error: upstream timeout (payments.internal:443)</span></div>
+                  <div class="lr lv-info"><span class="lt">02:47:38.009</span><span class="lp">info</span><span class="lm">GET /health 200 2ms</span></div>
+                  <div class="lr lv-warn"><span class="lt">02:47:38.731</span><span class="lp">warn</span><span class="lm">payments: retrying charge (attempt 3)</span></div>
+                  <div class="lr lv-error"><span class="lt">02:47:40.312</span><span class="lp">error</span><span class="lm">POST /api/checkout failed: payment gateway timeout after 8000ms</span></div>
+                  <div class="lr lv-info"><span class="lt">02:47:41.205</span><span class="lp">info</span><span class="lm">GET /api/products 200 34ms</span></div>
+                  <div class="lr lv-error"><span class="lt">02:47:42.876</span><span class="lp">error</span><span class="lm">Error: upstream timeout (payments.internal:443)</span></div>
+                  <div class="lr lv-info"><span class="lt">02:47:43.330</span><span class="lp">info</span><span class="lm">GET /api/cart 200 18ms</span></div>
+                </div>
+                <div class="lset" id="ap-logs-q">
+                  <div class="lr lv-error"><span class="lt">02:47:33.551</span><span class="lp">error</span><span class="lm">POST /api/checkout failed: payment gateway <mark>timeout</mark> after 8000ms</span></div>
+                  <div class="lr lv-error"><span class="lt">02:47:37.240</span><span class="lp">error</span><span class="lm">Error: upstream <mark>timeout</mark> (payments.internal:443)</span></div>
+                  <div class="lr lv-error"><span class="lt">02:47:40.312</span><span class="lp">error</span><span class="lm">POST /api/checkout failed: payment gateway <mark>timeout</mark> after 8000ms</span></div>
+                  <div class="lr lv-error"><span class="lt">02:47:42.876</span><span class="lp">error</span><span class="lm">Error: upstream <mark>timeout</mark> (payments.internal:443)</span></div>
+                  <div class="lr lv-error"><span class="lt">02:47:44.019</span><span class="lp">error</span><span class="lm">POST /api/checkout failed: payment gateway <mark>timeout</mark> after 8000ms</span></div>
+                </div>
+              </div>
+              <div class="logfoot"><span class="c" id="ap-lc1">1000 of 1000 lines</span><span class="c" id="ap-lc2">5 of 1000 lines</span><span></span><span>Streaming over WebSocket · console.* captured</span></div>
+            </div>
+          </div>
+
+          <!-- API Endpoints -->
+          <div class="page" id="ap-pg-apis">
+            <div class="card pad">
+              <div class="card-h"><h2>API Endpoints</h2><div class="tools"><div class="pillbtn">Most called</div></div></div>
+              <div class="tbody-wrap">
+                <div id="ap-hl"></div>
+                <table id="ap-apitable">
+                  <thead><tr><th>Method</th><th>Endpoint</th><th>Calls</th><th>Share</th><th>Avg</th><th>P95</th><th>Max</th><th>Errors</th></tr></thead>
+                  <tbody>
+                    <tr><td><span class="m m-GET">GET</span></td><td class="path">/api/products</td><td>18,940</td><td><div class="share"><div class="track"><div class="fill" style="width:100%"></div></div></div></td><td>38 ms</td><td>92 ms</td><td class="muted">410 ms</td><td class="muted">0</td></tr>
+                    <tr><td><span class="m m-GET">GET</span></td><td class="path">/api/cart</td><td>9,812</td><td><div class="share"><div class="track"><div class="fill" style="width:52%"></div></div></div></td><td>22 ms</td><td>61 ms</td><td class="muted">220 ms</td><td class="muted">0</td></tr>
+                    <tr id="ap-row-co"><td><span class="m m-POST">POST</span></td><td class="path">/api/checkout</td><td>6,410</td><td><div class="share"><div class="track"><div class="fill" style="width:34%"></div></div></div></td><td class="err">2.41 s</td><td class="err">8.00 s</td><td class="muted">8.02 s</td><td class="err">1,058 <span class="muted" style="font-size:13px">(16.5%)</span></td></tr>
+                    <tr><td><span class="m m-POST">POST</span></td><td class="path">/api/auth/login</td><td>4,102</td><td><div class="share"><div class="track"><div class="fill" style="width:22%"></div></div></div></td><td>88 ms</td><td>190 ms</td><td class="muted">640 ms</td><td class="muted">0</td></tr>
+                    <tr><td><span class="m m-GET">GET</span></td><td class="path">/api/orders/:id</td><td>3,377</td><td><div class="share"><div class="track"><div class="fill" style="width:18%"></div></div></div></td><td>19 ms</td><td>44 ms</td><td class="muted">180 ms</td><td class="muted">2</td></tr>
+                    <tr><td><span class="m m-PUT">PUT</span></td><td class="path">/api/cart/items/:id</td><td>1,208</td><td><div class="share"><div class="track"><div class="fill" style="width:6%"></div></div></div></td><td>26 ms</td><td>70 ms</td><td class="muted">310 ms</td><td class="muted">0</td></tr>
+                  </tbody>
+                </table>
+                <div id="ap-callout">02:49 · found it</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <svg id="ap-cursor" viewBox="0 0 30 30"><path d="M3 2 L3 24 L9 18.5 L13.2 27.5 L17 25.8 L12.9 17 L21 17 Z" fill="#fff" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+    <div id="ap-grain"></div>
+  </div>
+  <script>
+    // Hourly traffic for the chart (illustrative demo data): 03:00 yesterday .. 02:00 now, spike in the last hour.
+    const H = [420, 380, 300, 260, 240, 300, 520, 760, 880, 910, 940, 900, 870, 930, 980, 1010, 960, 900, 820, 700, 600, 520, 470, 1284];
+    const LBL = ["03:00", "", "", "", "07:00", "", "", "", "11:00", "", "", "", "15:00", "", "", "", "19:00", "", "", "", "23:00", "", "", "02:00"];
+    document.getElementById("ap-cols").innerHTML = H.map((h, i) => `<div class="col"><div class="bar" id="ap-b${i}" style="height:${(h / 1290) * 100}%">${i === 23 ? '<div id="ap-hot"></div>' : ""}</div>${LBL[i] ? `<span class="xl">${LBL[i]}</span>` : ""}</div>`).join("") +
+      '<div class="tip" id="ap-tip"><div class="v">1,284 requests</div><hr><div class="d">Dec 1, 02:00</div><div class="s">avg 2.41 s · 212 errors</div></div>';
+    document.getElementById("ap-b23").style.position = "relative";
+
+    // Design-space geometry, measured once from the real layout (1280 x 720, shown at 1.5x).
+    const ui = document.getElementById("ap-ui");
+    const R = (sel) => { const u = ui.getBoundingClientRect(), r = document.querySelector(sel).getBoundingClientRect(), k = u.width / 1280;
+      return { x: (r.left - u.left) / k, y: (r.top - u.top) / k, w: r.width / k, h: r.height / k }; };
+    const C = (sel, fx = 0.5, fy = 0.5) => { const r = R(sel); return { x: r.x + r.w * fx, y: r.y + r.h * fy }; };
+    const tipPos = (() => { const b = R("#ap-b23"), p = R("#ap-cols"); return { left: b.x - p.x - 196, top: b.y - p.y - 30 }; })();
+    Object.assign(document.getElementById("ap-tip").style, { left: tipPos.left + "px", top: tipPos.top + "px" });
+    const co = R("#ap-row-co"), tw = R("#ap-apitable").y;
+    Object.assign(document.getElementById("ap-hl").style, { top: co.y - tw - 4 + "px", height: co.h + 8 + "px" });
+    Object.assign(document.getElementById("ap-callout").style, { left: "520px", top: co.y - tw + co.h + 10 + "px" });
+
+    const cam = (sel, Z, fx, fy) => { const p = C(sel, fx, fy);
+      return { x: Math.min(0, Math.max(1920 - 1920 * Z, 960 - 1.5 * Z * p.x)), y: Math.min(0, Math.max(1080 - 1080 * Z, 540 - 1.5 * Z * p.y)), scale: Z }; };
+    const HOME = { x: 0, y: 0, scale: 1 };
+
+    const tl = gsap.timeline({ paused: true });
+    const move = (to, at, d = 0.7) => tl.to("#ap-cam", { ...to, duration: d, ease: "power2.inOut" }, at);
+    const point = (sel, at, d = 0.6, fx = 0.5, fy = 0.5) => { const p = C(sel, fx, fy); tl.to("#ap-cursor", { x: p.x, y: p.y, duration: d, ease: "power3.inOut" }, at); };
+    const click = (at) => tl.to("#ap-cursor", { keyframes: { scale: [1, 0.86, 1] }, duration: 0.16, ease: "none" }, at);
+    const swap = (out, inn, at) => {
+      tl.to(out, { opacity: 0, filter: "blur(8px)", duration: 0.15, ease: "power1.in" }, at);
+      tl.fromTo(inn, { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power2.out" }, at + 0.08);
+    };
+    const nav = (off, on, at) => { tl.to(off, { color: "#8c8c93", duration: 0.15 }, at); tl.to(on, { color: "#f2f2f4", duration: 0.15 }, at); };
+
+    // initial state
+    tl.set(["#ap-pg-req", "#ap-pg-logs", "#ap-pg-apis", "#ap-t-req", "#ap-t-logs", "#ap-t-apis", "#ap-req-err", "#ap-logs-q", "#ap-lq", "#ap-lc2", "#ap-tip", "#ap-callout", "#ap-menu"], { opacity: 0 }, 0);
+    tl.set("#ap-n-dash", { color: "#f2f2f4" }, 0);
+    tl.set("#ap-cursor", { x: 1300, y: 760, scale: 1 }, 0);
+
+    // 0.0 arrive large and settle (rebound of the zoom through the hub URL)
+    tl.fromTo("#ap-cam", { scale: 1.1, x: -96, y: -54, filter: "blur(10px)" }, { scale: 1, x: 0, y: 0, filter: "blur(0px)", duration: 0.7, ease: "expo.out" }, 0);
+    tl.fromTo(".bar", { scaleY: 0 }, { scaleY: 1, duration: 0.7, stagger: 0.035, ease: "expo.out" }, 0.2);
+    const count = (sel, to, fmt, at) => { const o = { v: 0 }; tl.to(o, { v: to, duration: 1.0, ease: "power2.out", onUpdate: () => { document.querySelector(sel).textContent = fmt(o.v); } }, at); };
+    count("#ap-k1", 48212, (v) => Math.round(v).toLocaleString("en-US"), 0.2);
+    count("#ap-k2", 412, (v) => Math.round(v) + " ms", 0.2);
+    count("#ap-k3", 2.2, (v) => v.toFixed(1) + "%", 0.2);
+    count("#ap-k4", 99.2, (v) => v.toFixed(1) + "%", 0.2);
+
+    // 1.5 push into the chart; the cursor hovers the spike
+    move(cam("#ap-traffic", 1.35), 1.5);
+    point("#ap-b23", 1.9, 0.8, 0.5, 0.25);
+    tl.to("#ap-hot", { opacity: 1, duration: 0.15 }, 2.7);
+    tl.fromTo("#ap-tip", { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.25, ease: "expo.out" }, 2.75);
+
+    // 3.5 open Requests from the sidebar
+    move(HOME, 3.45, 0.6);
+    point("#ap-n-req", 3.5, 0.6, 0.35);
+    click(4.1);
+    swap("#ap-pg-over", "#ap-pg-req", 4.18); swap("#ap-t-over", "#ap-t-req", 4.18); nav("#ap-n-dash", "#ap-n-req", 4.18);
+    move(cam("#ap-pg-req", 1.3, 0.5, 0.4), 4.3, 0.6);
+    point("#ap-erronly", 4.6, 0.6);
+    click(5.2);
+    tl.to("#ap-erronly", { color: "#f2f2f4", backgroundColor: "rgba(255,255,255,.09)", duration: 0.12 }, 5.28);
+    swap("#ap-req-all", "#ap-req-err", 5.28);
+    move(cam("#ap-req-err", 1.6, 0.5, 0.3), 5.4, 0.6);
+
+    // 6.9 Live Logs: stream, then search "timeout"
+    move(HOME, 6.9, 0.55);
+    point("#ap-n-logs", 6.9, 0.55, 0.35);
+    click(7.45);
+    swap("#ap-pg-req", "#ap-pg-logs", 7.52); swap("#ap-t-req", "#ap-t-logs", 7.52); nav("#ap-n-req", "#ap-n-logs", 7.52);
+    tl.fromTo("#ap-logs-all .lr", { opacity: 0 }, { opacity: 1, duration: 0.12, stagger: 0.09, ease: "none" }, 7.6);
+    move(cam("#ap-pg-logs", 1.25, 0.5, 0.45), 7.65, 0.6);
+    point("#ap-lsearch", 8.5, 0.5, 0.3);
+    click(9.02);
+    tl.to("#ap-lph", { opacity: 0, duration: 0.05 }, 9.1);
+    tl.fromTo("#ap-lq", { opacity: 1, clipPath: "inset(0 100% 0 0)" }, { opacity: 1, clipPath: "inset(0 0% 0 0)", duration: 0.35, ease: "steps(7)" }, 9.12);
+    swap("#ap-logs-all", "#ap-logs-q", 9.55); swap("#ap-lc1", "#ap-lc2", 9.55);
+    move(cam("#ap-logs-q", 1.6, 0.42, 0.35), 9.7, 0.6);
+
+    // 11.2 API Endpoints: the checkout row is the cause
+    move(HOME, 11.2, 0.55);
+    point("#ap-n-apis", 11.2, 0.5, 0.35);
+    click(11.72);
+    swap("#ap-pg-logs", "#ap-pg-apis", 11.8); swap("#ap-t-logs", "#ap-t-apis", 11.8); nav("#ap-n-logs", "#ap-n-apis", 11.8);
+    move(cam("#ap-row-co", 1.4, 0.55, 0.5), 11.9, 0.6);
+    tl.fromTo("#ap-hl", { opacity: 0, scaleX: 0.96 }, { opacity: 1, scaleX: 1, duration: 0.3, ease: "expo.out" }, 12.5);
+    tl.fromTo("#ap-callout", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, 12.6);
+    tl.to("#ap-cursor", { x: "+=40", y: "+=60", duration: 0.5, ease: "power2.out" }, 12.4);
+
+    // 14.1 pull back, open the server switcher: every server, one hub
+    move(HOME, 14.1, 0.6);
+    point("#ap-who", 14.2, 0.65, 0.5, 0.6);
+    click(14.88);
+    tl.fromTo("#ap-menu", { opacity: 0, scale: 0.94, y: -8 }, { opacity: 1, scale: 1, y: 0, duration: 0.3, ease: "expo.out" }, 14.95);
+    tl.to("#ap-cursor", { x: "+=30", y: "+=200", duration: 0.5, ease: "power2.out" }, 15.1);
+    window.__timelines["app"] = tl;
+  </script>
+</template>

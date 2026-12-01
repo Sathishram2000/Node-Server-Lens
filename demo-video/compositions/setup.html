@@ -1,0 +1,56 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: Inter, sans-serif; color: #f2f2f4;
+      background: radial-gradient(1100px 700px at 90% 110%, #262629 0%, transparent 60%), radial-gradient(800px 500px at 30% -10%, #17171a 0%, transparent 60%), #0b0b0c; }
+    #su-grain { position: absolute; inset: 0; opacity: .07; mix-blend-mode: overlay;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+    #su-cam { position: absolute; inset: 0; transform-origin: 1426px 597px; }
+    #su-title { position: absolute; left: 150px; top: 330px; font-size: 128px; font-weight: 300; letter-spacing: -.035em; line-height: 1; }
+    #su-title span { display: inline-block; margin-right: .22em; }
+    #su-sub { position: absolute; left: 154px; top: 490px; width: 560px; font-size: 36px; font-weight: 300; line-height: 1.3; color: #8c8c93; }
+    #su-card { position: absolute; left: 800px; top: 250px; width: 980px; height: 600px; padding: 44px 50px; border-radius: 24px; border: 1px solid rgba(255,255,255,.075);
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.012)); box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 30px 60px -30px rgba(0,0,0,.7);
+      font-family: 'JetBrains Mono', monospace; font-size: 30px; line-height: 1.6; }
+    .su-row { white-space: pre; }
+    .su-type { display: inline-block; white-space: pre; }
+    .su-p { color: #c2ec44; }
+    .su-out { color: #8c8c93; font-size: 26px; }
+    #su-hr { margin: 30px 0 22px; border-top: 1px solid rgba(255,255,255,.12); }
+    #su-file { font-family: Inter, sans-serif; font-size: 22px; color: #8c8c93; margin-bottom: 10px; letter-spacing: .02em; }
+    .su-k { color: #d37ff6; }
+    .su-v { color: #f2f2f4; }
+    #su-url { color: #c2ec44; }
+  </style>
+  <div id="root" data-composition-id="setup" data-width="1920" data-height="1080">
+    <div id="su-cam">
+      <div id="su-title"><span>Three</span><span>lines.</span></div>
+      <div id="su-sub">and every request, log and error reports to your own hub.</div>
+      <div id="su-card">
+        <div class="su-row"><span class="su-p">$ </span><span class="su-type" id="su-t0">npm install node-server-lens</span></div>
+        <div class="su-row su-out" id="su-o0">added 1 package</div>
+        <div id="su-hr"></div>
+        <div id="su-file">.env</div>
+        <div class="su-row"><span class="su-type" id="su-t1"><span class="su-k">SERVER_LENS_USER</span>=<span class="su-v">admin</span></span></div>
+        <div class="su-row"><span class="su-type" id="su-t2"><span class="su-k">SERVER_LENS_PASS</span>=<span class="su-v">••••••••••</span></span></div>
+        <div class="su-row"><span class="su-type" id="su-t3"><span class="su-k">SERVER_LENS_HUB_URL</span>=<span id="su-url" data-var-text="hub-url">https://lens.example.com</span></span></div>
+      </div>
+    </div>
+    <div id="su-grain"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const type = (sel, chars, at) => tl.fromTo(sel, { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: chars * 0.032, ease: `steps(${chars})` }, at);
+    tl.fromTo("#su-title span", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.08, ease: "power2.out" }, 0.15);
+    tl.fromTo("#su-sub", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, 0.55);
+    tl.fromTo("#su-card", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "expo.out" }, 0.3);
+    type("#su-t0", 28, 0.7);
+    tl.fromTo("#su-o0", { opacity: 0 }, { opacity: 1, duration: 0.15 }, 1.65);
+    type("#su-t1", 22, 1.95);
+    type("#su-t2", 27, 2.7);
+    type("#su-t3", 44, 3.35);
+    // zoom through the hub URL into the dashboard
+    tl.to("#su-cam", { scale: 7, filter: "blur(14px)", duration: 0.5, ease: "power3.in" }, 4.5);
+    tl.to("#su-cam", { opacity: 0, duration: 0.15, ease: "power1.in" }, 4.85);
+    window.__timelines["setup"] = tl;
+  </script>
+</template>
