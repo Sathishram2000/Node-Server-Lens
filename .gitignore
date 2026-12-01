@@ -3,3 +3,6 @@ node_modules/
 *.log
 server-lens-data.json*
 .claude/
+.env
+.env.*
+!.env.example
