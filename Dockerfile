@@ -1,7 +1,8 @@
 FROM node:22-alpine
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci --omit=dev
+# mongodb is optional; bundled so SERVER_LENS_MONGO_URL works out of the box
+RUN npm ci --omit=dev && npm install --no-save --omit=dev mongodb
 COPY bin ./bin
 COPY src ./src
 COPY public ./public

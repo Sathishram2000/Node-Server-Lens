@@ -53,7 +53,9 @@ export interface HubOptions {
   title?: string;
   name?: string;
   auth?: { username: string; password: string } | ((req: IncomingMessage) => boolean);
-  /** JSON file for history. false = in-memory only */
+  /** MongoDB connection string. When set, history is stored there (needs `npm install mongodb`) and dataFile is ignored. */
+  mongoUrl?: string;
+  /** JSON file for history when mongoUrl is not set. false = in-memory only (lost on restart) */
   dataFile?: string | false;
   /** URL monitor interval, seconds. Default 30 */
   checkInterval?: number;
@@ -65,9 +67,12 @@ export interface HubOptions {
 export interface Hub {
   server: Server;
   handler(req: IncomingMessage, res: ServerResponse): void;
-  listen: Server['listen'];
-  save(): void;
-  close(): void;
+  /** Resolves once saved history has loaded. listen() waits for it. */
+  ready: Promise<void>;
+  storage: 'mongodb' | 'file' | 'memory';
+  listen(...args: Parameters<Server['listen']>): Server;
+  save(): Promise<void>;
+  close(): Promise<void>;
 }
 
 declare function serverLens(opts?: ServerLensOptions): ServerLens;

@@ -156,6 +156,30 @@ test('disconnect blocks a server until it is reconnected', async () => {
   hub.close();
 });
 
+test('mongodb storage keeps history across hub restarts', async () => {
+  const docs = new Map(); // tiny stand-in for a Mongo collection
+  const db = { collection: () => ({
+    find: () => ({ toArray: async () => [...docs.values()] }),
+    bulkWrite: async (ops) => ops.forEach(({ replaceOne: r }) => docs.set(r.filter._id, r.replacement)),
+    deleteMany: async ({ _id: { $nin } }) => [...docs.keys()].filter((k) => !$nin.includes(k)).forEach((k) => docs.delete(k)),
+  }) };
+  const opts = { key: 'k', mongoDb: db, handleSignals: false, captureConsole: false };
+  const a = createHub(opts);
+  await a.ready;
+  assert.strictEqual(a.storage, 'mongodb');
+  a.ingest({ id: 'api', name: 'API', requests: [{ method: 'GET', path: '/users/7', status: 200, ms: 12 }] });
+  a.ingest({ id: 'old', name: 'Old' });
+  await a.close();
+  assert.ok(docs.has('meta') && docs.has('s:api'));
+
+  const b = createHub(opts);
+  await b.ready;
+  assert.strictEqual(b.sources.get('api').metrics.total, 1);
+  b.sources.get('old').close(); b.sources.delete('old');
+  await b.close();
+  assert.ok(!docs.has('s:old')); // removed servers are deleted from the db
+});
+
 // last: instrument() patches http.Server for the whole process
 test('instrument() captures requests on a plain http server and serves the dashboard', async () => {
   const lens = serverLens.instrument({ captureConsole: false });

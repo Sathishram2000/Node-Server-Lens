@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const { localSource, remoteSource, urlSource } = require('./source');
 const { createDashboard, normBase, json, safeEqual } = require('./dashboard');
 const { normalizePath } = require('./metrics');
+const { fileStore, mongoStore } = require('./store');
 
 const MAX_SERVERS = 200;
 const ID_RE = /^[\w.-]{1,64}$/;
@@ -27,28 +28,37 @@ function createHub(opts = {}) {
   // Live servers first. The hub's own entry only shows until a first server connects, so the page is never empty.
   const list = () => { const c = connected().sort((a, b) => rank(a) - rank(b)); return c.length ? c : [self]; };
   const get = (id) => (id === self.id && connected().length ? undefined : sources.get(id));
-  const dash = createDashboard({ base, title: opts.title || 'Server Lens', auth: opts.auth, interval: opts.interval, hub: true, sources: { list, get, disconnected: () => [...blocked.values()] } });
+  const dash = createDashboard({ base, title: opts.title || 'Server Lens', auth: opts.auth, interval: opts.interval, hub: true, storage: () => storage, sources: { list, get, disconnected: () => [...blocked.values()] } });
   dash.watch(self);
 
   function addSource(src) { sources.set(src.id, src); dash.watch(src); return src; }
 
-  // ---- persistence ----
-  if (dataFile && fs.existsSync(dataFile)) {
-    try {
-      const saved = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
-      if (saved.hub) self.metrics.load(saved.hub);
-      for (const b of saved.blocked || []) if (ID_RE.test(b.id)) blocked.set(b.id, b);
-      for (const s of saved.servers || []) {
-        if (s.kind === 'url') addSource(urlSource({ id: s.id, name: s.name, url: s.url, interval: checkInterval, saved: s }));
-        else addSource(remoteSource({ id: s.id, name: s.name, saved: s }));
-      }
-    } catch (e) { console.error(`server-lens: could not read ${dataFile}: ${e.message}`); }
+  // ---- persistence: MongoDB if configured, else a local JSON file (dataFile: false = memory only) ----
+  const store = opts.mongoUrl || opts.mongoDb ? mongoStore({ url: opts.mongoUrl, db: opts.mongoDb })
+    : dataFile ? fileStore(dataFile) : null;
+  const storage = store ? store.kind : 'memory';
+  function apply(saved) {
+    if (!saved) return;
+    if (saved.hub) self.metrics.load(saved.hub);
+    for (const b of saved.blocked || []) if (ID_RE.test(b.id)) blocked.set(b.id, b);
+    for (const s of saved.servers || []) {
+      if (s.kind === 'url') addSource(urlSource({ id: s.id, name: s.name, url: s.url, interval: checkInterval, saved: s }));
+      else addSource(remoteSource({ id: s.id, name: s.name, saved: s }));
+    }
   }
-  function save() {
-    if (!dataFile) return;
+  const where = storage === 'mongodb' ? 'MongoDB' : dataFile;
+  let loaded = false; // never save before history loaded, or an empty state would replace it
+  const ready = store ? store.load().then((d) => { apply(d); loaded = true; }, (e) => {
+    if (storage === 'mongodb') throw new Error(`could not connect to MongoDB: ${e.message}`);
+    console.error(`server-lens: could not read ${where}: ${e.message}`);
+    loaded = true; // unreadable file: start fresh, as before
+  }) : Promise.resolve();
+  let saving = Promise.resolve();
+  function save() { // serialized so two saves never race
+    if (!store || !loaded) return saving;
     const data = { v: 1, savedAt: Date.now(), hub: self.metrics.toJSON(), servers: connected().map((s) => s.toJSON()), blocked: [...blocked.values()] };
-    const tmp = `${dataFile}.tmp`;
-    try { fs.writeFileSync(tmp, JSON.stringify(data)); fs.renameSync(tmp, dataFile); } catch (e) { console.error(`server-lens: save failed: ${e.message}`); }
+    saving = saving.then(() => store.save(data)).catch((e) => console.error(`server-lens: save to ${where} failed: ${e.message}`));
+    return saving;
   }
   const saver = setInterval(save, 60 * 1000);
   saver.unref();
@@ -147,13 +157,14 @@ function createHub(opts = {}) {
   self.httpServer = server;
   server.on('upgrade', (req, socket, head) => (dash.isWs(req) ? dash.handleUpgrade(req, socket, head) : socket.destroy()));
 
-  const shutdown = () => { save(); process.exit(0); };
+  const shutdown = () => { Promise.race([save().then(() => store && store.close()), new Promise((r) => setTimeout(r, 5000))]).finally(() => process.exit(0)); };
   if (opts.handleSignals !== false) { process.once('SIGINT', shutdown); process.once('SIGTERM', shutdown); }
 
   return {
-    server, handler, ingest, save, sources, blocked,
-    listen: (...args) => server.listen(...args),
-    close() { clearInterval(saver); save(); dash.close(); for (const s of sources.values()) s.close(); server.close(); },
+    server, handler, ingest, save, sources, blocked, ready, storage,
+    // Waits for saved history to load first, so no report lands before it.
+    listen(...args) { ready.then(() => server.listen(...args), (e) => { console.error(`server-lens: ${e.message}`); process.exitCode = 1; this.close(); }); return server; },
+    close() { clearInterval(saver); const done = save().then(() => store && store.close()); dash.close(); for (const s of sources.values()) s.close(); server.close(); return done; },
   };
 }
 

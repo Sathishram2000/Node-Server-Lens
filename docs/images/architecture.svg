@@ -71,7 +71,7 @@
       <text x="28" y="174">• Docker, VPS, Render, Railway…</text>
     </g>
     <rect x="28" y="190" width="196" height="26" rx="13" fill="#ffffff" fill-opacity="0.06"/>
-    <text x="40" y="208" font-size="12" fill="#8c8c93" font-family="ui-monospace, Menlo, monospace">server-lens-data.json</text>
+    <text x="40" y="208" font-size="12" fill="#8c8c93" font-family="ui-monospace, Menlo, monospace">MongoDB or JSON file</text>
   </g>
 
   <!-- hub to browser -->

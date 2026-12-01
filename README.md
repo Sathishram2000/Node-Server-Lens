@@ -30,7 +30,16 @@ SERVER_LENS_HUB_URL=https://lens.example.com  # where your hub runs
 SERVER_LENS_KEY=a-long-random-key             # servers must send this to be accepted
 ```
 
-No database, no build step, one dependency (`ws`). Works with **Next.js, Express, Fastify, Koa, NestJS, Hapi, plain Node**, and **any other language** over HTTP.
+Two optional values:
+
+```bash
+SERVER_LENS_NAME=Shop API                     # in an app: the exact name the hub shows for it
+SERVER_LENS_MONGO_URL=mongodb+srv://...       # in the hub: keep history in MongoDB
+```
+
+Without `SERVER_LENS_NAME`, the name comes from the app's `package.json` `name`, then the machine's hostname. Without `SERVER_LENS_MONGO_URL`, the hub saves history to a local JSON file, which is **lost on restart** on hosts without a persistent disk (see [Where history is stored](#-where-history-is-stored)).
+
+No database required (MongoDB optional), no build step, one dependency (`ws`). Works with **Next.js, Express, Fastify, Koa, NestJS, Hapi, plain Node**, and **any other language** over HTTP.
 
 ## ⚡ Quick start
 
@@ -90,7 +99,8 @@ Add Server Lens monitoring (npm package "node-server-lens", docs: https://github
    - Not Node.js (Python, Go, PHP, Ruby, Java, .NET...): do not install the npm package. Add a small
      middleware that records method, route pattern, path, status, duration in ms, client IP and timestamp
      for each request, batches them, and POSTs them every 5 seconds to `${SERVER_LENS_HUB_URL}/api/ingest`
-     with the header "Authorization: Bearer ${SERVER_LENS_KEY}", using the JSON format in the
+     with the header "Authorization: Bearer ${SERVER_LENS_KEY}" and `name` set to SERVER_LENS_NAME
+     (fall back to the project name, then the hostname), using the JSON format in the
      "HTTP ingest API" section of the docs. Only run it when both variables are set, and never let a
      failed POST break a request.
 4. Add these 4 variables with empty values to .env.example (create it if missing), and tell me to fill
@@ -99,13 +109,16 @@ Add Server Lens monitoring (npm package "node-server-lens", docs: https://github
      SERVER_LENS_PASS=
      SERVER_LENS_HUB_URL=
      SERVER_LENS_KEY=
+   Also add this optional line, explaining it sets the name shown in the hub (if empty, the
+   package.json name or hostname is used):
+     SERVER_LENS_NAME=
 5. Tell me which files you changed, and remind me to restart the app after setting the values.
 ```
 
 <details>
 <summary>What the prompt sets up</summary>
 
-- The app reports to your hub as soon as the 4 values are set. It appears in the hub's server switcher under its `package.json` name (override with `SERVER_LENS_NAME`).
+- The app reports to your hub as soon as the 4 values are set. It appears in the hub's server switcher under `SERVER_LENS_NAME` if set, else its `package.json` name, else the hostname. Change the value and restart the app to rename it in the hub.
 - **Other languages** get a small reporter that sends data to your hub.
 - Nothing secret is written to the code; values come from environment variables.
 
@@ -121,11 +134,11 @@ Always review the changes before you commit them.
 | **Server Info** | Hostname, IPv4/IPv6 addresses with copy buttons, port, PID, runtime, OS, CPU, memory, environment, uptime and load average. Live charts for CPU, memory, event-loop lag and system memory. |
 | **Traffic** | Request volume with **1h · 24h · Week · Month · Year** filters. Hover a bar for its count, average latency and errors. |
 | **Status Codes** | Share of successful (2xx/3xx), client error (4xx) and server error (5xx) responses, plus recent requests. |
-| **Live Logs** | Everything your app prints with `console.log / info / warn / error / debug`, streamed live. Search with highlighting, level filters, pause, clear and download. |
+| **Live Logs** | Everything your app prints with `console.log / info / warn / error / debug`, streamed live. Search with highlighting, level filters, pause, clear and download. **Clear** hides every line up to that moment for that server, even after a reload or reconnect, so only new logs show. |
 | **API Endpoints** | Every route with calls, share of traffic, avg / p95 / max latency, errors and last call. Sorted by **most called**; also by slowest, most errors, recently called or name. `/users/42` and `/users/43` are grouped as `/users/:id`. |
 | **Requests** | The latest requests with method, path, status, duration and client IP. Search and an "errors only" filter. |
 
-Also included: a styled sign-in page with 7-day sessions and a sign-out button, a `/health` endpoint for load balancers, uptime checks with down/recovery alerts in the logs, auto-reconnect, and a mobile layout.
+Also included: the server menu shows where history is stored (MongoDB, or a local-file warning), a styled sign-in page with 7-day sessions and a sign-out button, a `/health` endpoint for load balancers, uptime checks with down/recovery alerts in the logs, auto-reconnect, and a mobile layout.
 
 ## 🧭 How it works
 
@@ -134,7 +147,7 @@ Also included: a styled sign-in page with 7-day sessions and a sign-out button, 
 </p>
 
 - The **agent** (this npm package) runs inside your Node app. It times every request, captures console output and samples CPU, memory and event-loop lag. It can show its own dashboard, report to a hub, or both.
-- The **hub** is a small standalone server. It receives data from agents and other languages, checks URLs for uptime, saves history to a JSON file and serves the multi-server dashboard.
+- The **hub** is a small standalone server. It receives data from agents and other languages, checks URLs for uptime, saves history to MongoDB (if `SERVER_LENS_MONGO_URL` is set) or a local JSON file, and serves the multi-server dashboard.
 
 ## 🔌 Connect your servers
 
@@ -278,7 +291,28 @@ lens.log('warn', 'disk usage at', 91, '%');
 
 ## 🚀 Host the hub
 
-The hub is one Node process that saves history to one JSON file. Give it a **persistent disk**, an **ingest key** and a **login**, and put it behind **HTTPS**.
+The hub is one Node process. Give it somewhere to keep history, an **ingest key** and a **login**, and put it behind **HTTPS**.
+
+### 💾 Where history is stored
+
+| Setup | Storage | Survives a restart? |
+| --- | --- | --- |
+| `SERVER_LENS_MONGO_URL` set | **MongoDB** (one document per server, collection `server_lens`) | ✅ Yes, on any platform |
+| Not set (default) | Local JSON file (`./server-lens-data.json`) | ⚠️ Only if the disk is persistent. On Docker without a volume, Render, Heroku and most PaaS, **all data is gone after a restart or redeploy**. |
+
+To use MongoDB (Atlas free tier works), install the driver next to the hub and add one value:
+
+```bash
+npm install node-server-lens mongodb
+```
+
+```bash
+SERVER_LENS_MONGO_URL=mongodb+srv://user:pass@cluster0.example.mongodb.net/server_lens
+```
+
+Running the hub from a clone of this repo? Use `npm install --no-save mongodb` there instead, so the driver isn't added to the package's own dependencies.
+
+The database name comes from the URL path (`server_lens` if there is none). The Docker image already includes the driver. Existing history in `server-lens-data.json` is not copied into MongoDB; the hub starts with empty history there. The hub prints which storage it uses at startup, and the server menu in the dashboard shows it too. If MongoDB can't be reached at startup, the hub exits instead of starting empty, so it never overwrites your saved history.
 
 ```bash
 npx node-server-lens            # reads ./.env (the 4 values)
@@ -297,9 +331,12 @@ docker build -t server-lens .
 docker run -d --name server-lens -p 4000:4000 \
   -e SERVER_LENS_KEY=your-long-random-key \
   -e SERVER_LENS_USER=admin -e SERVER_LENS_PASS=change-me \
+  -e SERVER_LENS_MONGO_URL="mongodb+srv://..." \
   -v server-lens-data:/data \
   --restart unless-stopped server-lens
 ```
+
+Leave out `SERVER_LENS_MONGO_URL` to store history in the `/data` volume instead. Keep the volume either way if you don't use MongoDB, or history is lost when the container is recreated.
 
 `docker-compose.yml`:
 
@@ -312,6 +349,7 @@ services:
       SERVER_LENS_KEY: ${SERVER_LENS_KEY}
       SERVER_LENS_USER: admin
       SERVER_LENS_PASS: ${SERVER_LENS_PASS}
+      SERVER_LENS_MONGO_URL: ${SERVER_LENS_MONGO_URL} # optional; without it history goes to the volume
     volumes: ["lens-data:/data"]
     restart: unless-stopped
 volumes:
@@ -325,10 +363,12 @@ volumes:
 ```bash
 git clone https://github.com/Sathishram2000/Node-Server-Lens.git && cd Node-Server-Lens
 npm ci --omit=dev
+npm install --no-save mongodb   # only if you use MongoDB
 npm install -g pm2
-SERVER_LENS_KEY=... SERVER_LENS_USER=admin SERVER_LENS_PASS=... \
-  SERVER_LENS_DATA=/var/lib/server-lens/data.json \
-  pm2 start bin/server-lens.js --name server-lens
+# put the values in .env in this folder (the hub reads it), including either
+#   SERVER_LENS_MONGO_URL=...                         (MongoDB)
+#   SERVER_LENS_DATA=/var/lib/server-lens/data.json   (local file)
+pm2 start bin/server-lens.js --name server-lens
 pm2 save && pm2 startup
 ```
 
@@ -359,15 +399,15 @@ Any platform that runs a Docker image or a Node process and supports WebSockets 
 
 | Setting | Value |
 | --- | --- |
-| Build | `npm ci --omit=dev`, or use the included `Dockerfile` |
+| Build | `npm ci --omit=dev && npm install --no-save mongodb`, or use the included `Dockerfile` |
 | Start | `node bin/server-lens.js` |
-| Env vars | `SERVER_LENS_KEY`, `SERVER_LENS_USER`, `SERVER_LENS_PASS`, `SERVER_LENS_DATA=/data/server-lens-data.json` |
-| Disk / volume | mount at `/data` so history survives deploys |
+| Env vars | `SERVER_LENS_KEY`, `SERVER_LENS_USER`, `SERVER_LENS_PASS`, plus `SERVER_LENS_MONGO_URL` (recommended) |
+| Disk / volume | only without MongoDB: mount at `/data` and set `SERVER_LENS_DATA=/data/server-lens-data.json` |
 | Instances | exactly 1 |
 
-`PORT` is read from the environment, which these platforms set for you. Without a persistent disk the hub still works, but history resets on each deploy.
+`PORT` is read from the environment, which these platforms set for you. Without MongoDB or a persistent disk the hub still works, but **all history is gone after every restart or deploy**.
 
-Serverless platforms (Vercel functions, AWS Lambda) aren't a good fit for the **hub**, which needs a long-running process and a disk. Apps deployed there can still be watched with an uptime check or the ingest API.
+Serverless platforms (Vercel functions, AWS Lambda) aren't a good fit for the **hub**, which needs a long-running process. Apps deployed there can still be watched with an uptime check or the ingest API.
 </details>
 
 ## 📖 Reference
@@ -405,11 +445,12 @@ The returned middleware also has `attach(server)`, `log(level, ...args)`, `snaps
 | `--host` | `HOST` | `0.0.0.0` |
 | `--key` | `SERVER_LENS_KEY` | random for each run (printed at start) |
 | `--user` / `--pass` | `SERVER_LENS_USER` / `SERVER_LENS_PASS` | none (open) |
-| `--data` | `SERVER_LENS_DATA` | `./server-lens-data.json` |
+| `--mongo` | `SERVER_LENS_MONGO_URL` | none: store in MongoDB (needs `npm install mongodb`) |
+| `--data` | `SERVER_LENS_DATA` | `./server-lens-data.json` (used when `--mongo` is not set) |
 | `--check` | `SERVER_LENS_CHECK` | `30` seconds between uptime checks |
 | `--title` | `SERVER_LENS_TITLE` | `Server Lens` |
 
-From code: `const { createHub } = require('node-server-lens'); createHub({ key, auth, dataFile }).listen(4000);`
+From code: `const { createHub } = require('node-server-lens'); createHub({ key, auth, mongoUrl /* or dataFile */ }).listen(4000);`
 </details>
 
 <details>
@@ -420,6 +461,7 @@ Paths are relative to the dashboard: `/server-lens` for the agent, `/` for the h
 | Method & path | Auth | Description |
 | --- | --- | --- |
 | `GET /health` | none | `{ status, uptime, timestamp }` for load balancers |
+| `POST /login` · `POST /logout` | none | Sign in (`{ username, password }` as JSON or a form) and sign out |
 | `GET /api/snapshot?server=<id>` | login | Everything the dashboard shows, as JSON |
 | `GET /api/servers` | login | Server list with status and last-hour stats |
 | `GET /api/logs?server=<id>` | login | Buffered log lines |
@@ -443,7 +485,9 @@ Paths are relative to the dashboard: `/server-lens` for the agent, `/` for the h
 
 - The embedded dashboard keeps data in memory, so it starts fresh when the app restarts. Use the hub for long-term history.
 - In Node `cluster` / PM2 cluster mode, each worker reports separately. Give each one its own `hub.id`, or use an uptime check.
-- The hub stores data in one JSON file: fine for tens of servers, not built for thousands.
+- Without MongoDB, the hub stores data in one JSON file: fine for tens of servers, and lost on restart unless the disk is persistent.
+- History is saved every 60 s, so a crash can lose up to the last minute (a normal stop saves first).
+- **Clear** in Live Logs only hides lines in that browser. They stay on the hub, so other browsers and teammates still see them.
 - p95 latency is calculated from the last 200 requests of each endpoint.
 
 ## 🛠 Development
@@ -457,12 +501,14 @@ npm test
 ```
 bin/server-lens.js   hub command line
 src/index.js         agent: middleware, instrument(), hub reporter
-src/hub.js           hub: ingest, uptime checks, saving history
+src/hub.js           hub: ingest, uptime checks, disconnect/reconnect
+src/store.js         where history is saved: JSON file or MongoDB
 src/dashboard.js     dashboard page, JSON API and WebSocket
 src/metrics.js       counters and minute/hour history
 src/source.js        local, remote and URL servers
 src/logs.js          console capture and log buffer
 public/index.html    the whole dashboard UI (no build step)
+public/login.html    sign-in page
 example/             demo scripts
 ```
 

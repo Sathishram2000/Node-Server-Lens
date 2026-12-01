@@ -16,7 +16,8 @@ Usage: server-lens [hub] [options]
   --key <secret>    Ingest key agents must send  (env SERVER_LENS_KEY, generated if empty)
   --user <name>     Dashboard login username     (env SERVER_LENS_USER)
   --pass <pass>     Dashboard login password     (env SERVER_LENS_PASS)
-  --data <file>     Where history is stored      (env SERVER_LENS_DATA, default ./server-lens-data.json)
+  --mongo <url>     Store history in MongoDB     (env SERVER_LENS_MONGO_URL; needs: npm install mongodb)
+  --data <file>     Without --mongo, history goes to this JSON file (env SERVER_LENS_DATA, default ./server-lens-data.json)
   --check <sec>     URL monitor interval         (env SERVER_LENS_CHECK, default 30)
   --title <text>    Dashboard title`);
   process.exit(0);
@@ -52,8 +53,11 @@ const host = arg('host', 'HOST', '0.0.0.0');
 const hub = createHub({
   key,
   auth: user ? { username: user, password: pass || '' } : undefined,
+  mongoUrl: arg('mongo', 'SERVER_LENS_MONGO_URL'),
   dataFile: arg('data', 'SERVER_LENS_DATA'),
   checkInterval: Number(arg('check', 'SERVER_LENS_CHECK', 30)),
   title: arg('title', 'SERVER_LENS_TITLE', 'Server Lens'),
 });
+if (hub.storage === 'mongodb') console.log('History will be stored in MongoDB');
+else console.warn('No database configured: history is kept in a local file and is lost on restart if the disk is not persistent\n(Docker without a volume, Render, Heroku, most PaaS). Set SERVER_LENS_MONGO_URL to keep it in MongoDB.');
 hub.listen(port, host, () => console.log(`Server Lens hub running at http://localhost:${port}`));

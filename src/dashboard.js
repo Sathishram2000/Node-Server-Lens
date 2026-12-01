@@ -23,7 +23,7 @@ function normBase(p) {
  * @param {object} o.sources    { list(): Source[], get(id): Source|undefined }
  * @param {boolean} [o.hub]     multi-server mode
  */
-function createDashboard({ base, title = 'Server Lens', auth, interval = 2000, hub = false, sources }) {
+function createDashboard({ base, title = 'Server Lens', auth, interval = 2000, hub = false, sources, storage }) {
   const token = crypto.randomBytes(24).toString('hex'); // per-process key for the dashboard socket
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
   const clients = new Set();
@@ -107,6 +107,7 @@ function createDashboard({ base, title = 'Server Lens', auth, interval = 2000, h
     s.health = src.health();
     s.servers = hub ? sources.list().map(summary) : null;
     s.disconnected = hub && sources.disconnected ? sources.disconnected() : null;
+    s.storage = storage ? storage() : null;
     s.clients = clients.size;
     return s;
   }

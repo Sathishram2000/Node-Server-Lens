@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Server Lens</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2712.5%27 fill=%27none%27 stroke=%27%23c2ec44%27 stroke-width=%275%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%274.5%27 fill=%27%23f2f2f4%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -246,6 +247,18 @@ td.path{font-family:var(--mono);font-size:14px;max-width:380px;overflow:hidden;t
 .err{color:var(--red)}
 .slow{color:var(--amber)}
 .tfoot{color:var(--muted);font-size:13px;margin-top:14px}
+/* API Endpoints & Requests pages: table fills the screen, scrolls inside, header stays visible */
+.page-apis #apis,.page-requests #requests{display:flex;flex-direction:column;height:calc(100vh - 150px);min-height:420px}
+.page-apis #apis .tablewrap,.page-requests #requests .tablewrap{flex:1;min-height:0;overflow:auto}
+.page-apis #apis th,.page-requests #requests th{position:sticky;top:0;z-index:1;background:#141416;padding-top:10px}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;color:var(--muted);font-size:13px}
+.pager .pg{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pager button,.pager select{min-width:34px;height:34px;padding:0 10px;border-radius:999px;border:1px solid var(--line2);background:rgba(0,0,0,.12);color:var(--muted);font-size:13px}
+.pager button:hover:not(:disabled),.pager select:hover{color:var(--text)}
+.pager button.on{color:#0b0b0c;background:var(--lime);border-color:var(--lime)}
+.pager button:disabled{opacity:.35;cursor:default}
+.pager select option{background:#1b1b1e;color:var(--text)}
+.pager .gap{padding:0 4px}
 
 /* ---------- server switcher (hub mode) ---------- */
 .switcher{position:relative;min-width:0}
@@ -287,6 +300,9 @@ button.who[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .btn.danger:hover{filter:brightness(1.06)}
 .menu-add{display:block;width:100%;margin-top:6px;padding:12px;border-radius:14px;border:1px dashed var(--line2);color:var(--muted);font-size:15px}
 .menu-add:hover{color:var(--text);border-color:rgba(255,255,255,.25)}
+.menu-store{display:flex;gap:8px;align-items:flex-start;padding:12px 6px 4px;color:var(--muted);font-size:12px;line-height:1.45}
+.menu-store .dot{flex:none;margin-top:4px}
+.menu-store code{color:var(--text)}
 .dot.down,.dot.offline{background:var(--red)} .dot.pending{background:var(--dim)} .dot.degraded{background:var(--amber)}
 dialog{margin:auto;width:min(680px,calc(100% - 32px));max-height:calc(100% - 32px);border-radius:24px;border:1px solid var(--line2);background:linear-gradient(180deg,#1b1b1e,#151517);color:var(--text);padding:30px 32px;box-shadow:0 40px 80px rgba(0,0,0,.6)}
 dialog:focus,dialog:focus-visible{outline:none}
@@ -380,6 +396,7 @@ dialog input.in:focus{border-color:rgba(211,127,246,.6)}
           <div id="fleet" role="listbox" aria-label="Servers"></div>
           <div id="discList"></div>
           <button class="menu-add" id="addBtn">+ Add server</button>
+          <div class="menu-store" id="storeNote" hidden></div>
         </div>
       </div>
     </header>
@@ -459,7 +476,7 @@ dialog input.in:focus{border-color:rgba(211,127,246,.6)}
         <thead><tr><th>Method</th><th>Endpoint</th><th>Calls</th><th>Share</th><th>Avg</th><th>P95</th><th>Max</th><th>Errors</th><th>Last called</th></tr></thead>
         <tbody id="apiBody"></tbody>
       </table></div>
-      <div class="tfoot" id="apiFoot"></div>
+      <div class="pager" id="apiPager"></div>
     </section>
 
     <section class="card pad grid" id="requests" data-pages="requests status">
@@ -474,6 +491,7 @@ dialog input.in:focus{border-color:rgba(211,127,246,.6)}
         <thead><tr><th>Time</th><th>Method</th><th>Path</th><th>Status</th><th>Duration</th><th>Client IP</th></tr></thead>
         <tbody id="reqBody"></tbody>
       </table></div>
+      <div class="pager" id="reqPager"></div>
     </section>
   </main>
 </div>
@@ -736,36 +754,63 @@ const SORT = {
 };
 const methodPill = (m) => `<span class="m ${['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(m) ? 'm-' + m : 'm-other'}">${esc(m)}</span>`;
 const slowCls = (v) => (v >= 1000 ? 'err' : v >= 300 ? 'slow' : '');
+// Pagination shared by API Endpoints and Requests. Keeps the page across live updates, clamps when rows shrink.
+function makePager(el, onChange, size = 25) {
+  const st = { page: 1, size };
+  $(el).addEventListener('click', (e) => { const b = e.target.closest('[data-pg]'); if (b && !b.disabled) { st.page = +b.dataset.pg; onChange(true); } });
+  $(el).addEventListener('change', (e) => { if (e.target.matches('select')) { st.size = +e.target.value; st.page = 1; onChange(true); } });
+  st.slice = (rows) => {
+    const pages = Math.max(1, Math.ceil(rows.length / st.size));
+    st.page = Math.min(st.page, pages);
+    return rows.slice((st.page - 1) * st.size, st.page * st.size);
+  };
+  st.render = (n, label, note = '') => {
+    const pages = Math.max(1, Math.ceil(n / st.size)), p = st.page;
+    const nums = [...new Set([1, p - 1, p, p + 1, pages])].filter((x) => x >= 1 && x <= pages).sort((a, b) => a - b);
+    const btns = nums.map((x, i) => (i && x - nums[i - 1] > 1 ? '<span class="gap">…</span>' : '') + `<button data-pg="${x}" class="${x === p ? 'on' : ''}" aria-label="Page ${x}"${x === p ? ' aria-current="page"' : ''}>${x}</button>`).join('');
+    const from = n ? (p - 1) * st.size + 1 : 0, to = Math.min(n, p * st.size);
+    $(el).innerHTML = `<span>${from}–${to} of ${int(n)} ${label}${note}</span>
+      <div class="pg"><select aria-label="Rows per page">${[25, 50, 100].map((k) => `<option value="${k}"${k === st.size ? ' selected' : ''}>${k} / page</option>`).join('')}</select>
+      <button data-pg="${p - 1}" ${p <= 1 ? 'disabled' : ''} aria-label="Previous page">‹</button>${btns}<button data-pg="${p + 1}" ${p >= pages ? 'disabled' : ''} aria-label="Next page">›</button></div>`;
+  };
+  return st;
+}
+const top0 = (id) => { const w = $(id).closest('.tablewrap'); if (w) w.scrollTop = 0; };
+const apiPg = makePager('apiPager', (moved) => { renderApis(); if (moved) top0('apiBody'); });
 function renderApis() {
   if (!snap) return;
   const q = $('apiQ').value.trim().toLowerCase();
   const all = snap.routes, maxC = Math.max(1, ...all.map((r) => r.count));
   const rows = all.filter((r) => !q || (r.method + ' ' + r.route).toLowerCase().includes(q)).sort(SORT[$('apiSort').value]);
-  $('apiBody').innerHTML = rows.length ? rows.map((r) => `<tr>
+  $('apiBody').innerHTML = rows.length ? apiPg.slice(rows).map((r) => `<tr>
     <td>${methodPill(r.method)}</td><td class="path" title="${esc(r.route)}">${esc(r.route)}</td><td>${int(r.count)}</td>
     <td><div class="share"><div class="track"><div class="fill" style="width:${((r.count / maxC) * 100).toFixed(1)}%"></div></div></div></td>
     <td class="${slowCls(r.avgMs)}">${ms(r.avgMs)}</td><td class="${slowCls(r.p95)}">${ms(r.p95)}</td><td class="muted">${ms(r.max)}</td>
     <td class="${r.errors ? 'err' : 'muted'}">${int(r.errors)}${r.errors ? ` <span class="muted" style="font-size:13px">(${((r.errors / r.count) * 100).toFixed(1)}%)</span>` : ''}</td>
     <td class="muted">${ago(r.lastAt)}</td></tr>`).join('')
     : `<tr><td colspan="9" class="muted" style="text-align:center;padding:40px">${all.length ? 'No endpoints match your search' : 'No requests recorded yet'}</td></tr>`;
-  $('apiFoot').textContent = `${rows.length} of ${all.length} endpoints · errors = 4xx + 5xx responses`;
+  apiPg.render(rows.length, 'endpoints', rows.length < all.length ? ` (filtered from ${int(all.length)})` : ' · errors = 4xx + 5xx');
 }
-$('apiQ').addEventListener('input', renderApis);
-$('apiSort').addEventListener('change', renderApis);
+const apiReset = () => { apiPg.page = 1; renderApis(); top0('apiBody'); };
+$('apiQ').addEventListener('input', apiReset);
+$('apiSort').addEventListener('change', apiReset);
 
 /* ---------- recent requests ---------- */
 let errOnly = false;
+const reqPg = makePager('reqPager', (moved) => { renderRecent(); if (moved) top0('reqBody'); });
 function renderRecent() {
   if (!snap) return;
   const q = $('reqQ').value.trim().toLowerCase();
-  const rows = snap.recent.filter((r) => (!errOnly || r.status >= 400) && (!q || `${r.method} ${r.path} ${r.status} ${r.ip}`.toLowerCase().includes(q))).slice(0, 30);
-  $('reqBody').innerHTML = rows.length ? rows.map((r) => `<tr>
+  const rows = snap.recent.filter((r) => (!errOnly || r.status >= 400) && (!q || `${r.method} ${r.path} ${r.status} ${r.ip}`.toLowerCase().includes(q)));
+  $('reqBody').innerHTML = rows.length ? reqPg.slice(rows).map((r) => `<tr>
     <td class="muted">${clock(r.ts).slice(0, 8)}</td><td>${methodPill(r.method)}</td><td class="path" title="${esc(r.path)}">${esc(r.path)}</td>
     <td><span class="st st-${String(r.status)[0]}">${r.status}</span></td><td class="${slowCls(r.ms)}">${ms(r.ms)}</td><td class="mono muted">${esc(r.ip)}</td></tr>`).join('')
     : `<tr><td colspan="6" class="muted" style="text-align:center;padding:40px">${snap.recent.length ? 'Nothing matches' : 'Waiting for requests…'}</td></tr>`;
+  reqPg.render(rows.length, 'requests', ' · newest first');
 }
-$('reqQ').addEventListener('input', renderRecent);
-$('reqErr').addEventListener('click', () => { errOnly = !errOnly; $('reqErr').classList.toggle('on', errOnly); renderRecent(); });
+const reqReset = () => { reqPg.page = 1; renderRecent(); top0('reqBody'); };
+$('reqQ').addEventListener('input', reqReset);
+$('reqErr').addEventListener('click', () => { errOnly = !errOnly; $('reqErr').classList.toggle('on', errOnly); reqReset(); });
 
 /* ---------- live logs ---------- */
 let logs = [], level = 'all', paused = false, pending = 0;
@@ -790,8 +835,13 @@ function renderLogs() {
   $('logCount').textContent = `${rows.length} of ${logs.length} lines`;
   renderChips();
 }
+// Clear hides lines up to that moment for this server, also after reconnects and reloads.
+const clearKey = () => 'sl-cleared:' + (snap ? snap.id : '');
+let clearedAt = 0;
+const loadCleared = (id) => { try { clearedAt = +localStorage.getItem('sl-cleared:' + id) || 0; } catch { clearedAt = 0; } };
 let chipT;
 function addLog(l) {
+  if (l.ts <= clearedAt) return;
   logs.push(l); if (logs.length > 1000) logs.shift();
   clearTimeout(chipT); chipT = setTimeout(renderChips, 250);
   if (paused) { pending++; $('logPause').textContent = `Resume (${pending})`; return; }
@@ -813,7 +863,11 @@ $('logPause').addEventListener('click', () => {
   $('logLive').lastChild.textContent = paused ? 'Paused' : 'Live';
   if (!paused) renderLogs();
 });
-$('logClear').addEventListener('click', () => { logs = []; renderLogs(); });
+$('logClear').addEventListener('click', () => {
+  clearedAt = Math.max(Date.now(), ...logs.map((l) => l.ts)); // also covers lines stamped by a server clock running slightly ahead
+  try { localStorage.setItem(clearKey(), String(clearedAt)); } catch {}
+  logs = []; renderLogs();
+});
 $('logDl').addEventListener('click', () => {
   const txt = logs.filter(match).map((l) => `${new Date(l.ts).toISOString()} [${l.level.toUpperCase()}] ${l.msg}`).join('\n');
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([txt], { type: 'text/plain' })), download: `server-lens-logs-${Date.now()}.txt` });
@@ -879,6 +933,11 @@ function renderFleet(s) {
     </div>`).join('');
   const off = s.disconnected || [];
   $('discList').innerHTML = off.length ? `<div class="menu-sub">Disconnected</div>` + off.map((d) => `<div class="discrow"><div class="nm">${esc(d.name)}<small>${esc(d.id)} · ${ago(d.at)}</small></div><button class="recon" data-recon="${esc(d.id)}" data-name="${esc(d.name)}">Reconnect</button></div>`).join('') : '';
+  const st = { mongodb: ['ok', 'History is stored in MongoDB.'],
+    file: ['degraded', 'No database: history is in a local file and is lost on restart if the disk isn\'t persistent. Set <code>SERVER_LENS_MONGO_URL</code> to keep it.'],
+    memory: ['down', 'Not saved: all data is gone after a restart.'] }[s.storage];
+  $('storeNote').hidden = !st;
+  if (st) $('storeNote').innerHTML = `<span class="dot ${st[0]}"></span><span>${st[1]}</span>`;
   if (keep) menu.querySelector(`[data-sid="${CSS.escape(keep)}"]`)?.focus();
 }
 function select(id) {
@@ -1011,7 +1070,7 @@ function connect() {
   ws.onopen = () => { retry = 0; setConn(true); };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.type === 'init') { logs = m.data.logs.slice(-1000); renderLogs(); apply(m.data.snapshot); }
+    if (m.type === 'init') { loadCleared(m.data.snapshot.id); logs = m.data.logs.filter((l) => l.ts > clearedAt).slice(-1000); renderLogs(); apply(m.data.snapshot); }
     else if (m.type === 'snapshot') apply(m.data);
     else if (m.type === 'log') addLog(m.data);
   };
