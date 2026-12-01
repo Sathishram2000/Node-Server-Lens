@@ -86,12 +86,12 @@ Open http://localhost:4000. The demo starts a hub, two fake API servers that rep
 ## Option A: embedded dashboard (one server)
 
 ```bash
-npm install server-lens
+npm install node-server-lens
 ```
 
 ```js
 const express = require('express');
-const serverLens = require('server-lens');
+const serverLens = require('node-server-lens');
 
 const app = express();
 app.use(serverLens()); // add before your routes
@@ -109,7 +109,7 @@ Open http://localhost:3000/server-lens. That's it: the WebSocket attaches itself
 Start a hub (needs Node 18+):
 
 ```bash
-npx server-lens --port 4000 --key "$(openssl rand -hex 24)" --user admin --pass 'change-me'
+npx node-server-lens --port 4000 --key "$(openssl rand -hex 24)" --user admin --pass 'change-me'
 ```
 
 or from a clone:
@@ -127,7 +127,7 @@ All agent options are listed in the [configuration reference](#configuration-ref
 ### Express / Connect / plain `http`
 
 ```js
-const serverLens = require('server-lens');
+const serverLens = require('node-server-lens');
 
 app.use(serverLens({
   name: 'orders-api',                       // shown in the hub
@@ -140,7 +140,7 @@ Plain Node `http`:
 
 ```js
 const http = require('http');
-const lens = require('server-lens')();
+const lens = require('node-server-lens')();
 
 http.createServer((req, res) => lens(req, res, () => {
   // your handler
@@ -154,13 +154,13 @@ With Express, routes are grouped by their pattern (`/users/:id`). Elsewhere, num
 
 Works with `next start` and `next dev` (Node runtime, App or Pages router).
 
-1. `npm install server-lens`
+1. `npm install node-server-lens`
 2. Create `instrumentation.ts` (or `.js`) at the project root (or in `src/`):
 
 ```ts
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
-    const { instrument } = await import('server-lens');
+    const { instrument } = await import('node-server-lens');
     instrument({
       name: 'web',
       hub: { url: 'https://lens.example.com', key: process.env.SERVER_LENS_KEY! },
@@ -173,8 +173,8 @@ export async function register() {
 3. Keep the package out of the bundle in `next.config.js`:
 
 ```js
-module.exports = { serverExternalPackages: ['server-lens'] };
-// Next.js 14: module.exports = { experimental: { serverComponentsExternalPackages: ['server-lens'] } };
+module.exports = { serverExternalPackages: ['node-server-lens'] };
+// Next.js 14: module.exports = { experimental: { serverComponentsExternalPackages: ['node-server-lens'] } };
 ```
 
 Pages and API routes are recorded; `/_next/*` assets are ignored. The embedded dashboard is also served at `/server-lens` on your Next.js app. Edge runtime routes are not captured (they don't run in Node).
@@ -184,7 +184,7 @@ Pages and API routes are recorded; `/_next/*` assets are ignored. The embedded d
 `instrument()` hooks into Node's `http`/`https` servers, so it works with any framework without touching your routes. Call it once, before your server starts:
 
 ```js
-require('server-lens').instrument({
+require('node-server-lens').instrument({
   name: 'billing',
   hub: { url: 'https://lens.example.com', key: process.env.SERVER_LENS_KEY },
 });
@@ -385,7 +385,7 @@ Returned middleware also has: `attach(server)`, `log(level, ...args)`, `snapshot
 | `--check` | `SERVER_LENS_CHECK` | `30` (seconds between URL checks) |
 | `--title` | `SERVER_LENS_TITLE` | `Server Lens` |
 
-Programmatic: `const { createHub } = require('server-lens'); createHub({ key, auth, dataFile }).listen(4000);`
+Programmatic: `const { createHub } = require('node-server-lens'); createHub({ key, auth, dataFile }).listen(4000);`
 
 ## HTTP API
 

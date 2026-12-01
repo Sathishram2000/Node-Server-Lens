@@ -453,15 +453,15 @@ dialog input.in:focus{border-color:rgba(211,127,246,.6)}
   <p class="muted">Pick how this server should report to the hub.</p>
   <div class="seg" id="addTabs"><button data-t="node" class="on">Node.js / Express</button><button data-t="next">Next.js</button><button data-t="url">Any URL</button><button data-t="api">Other languages</button></div>
   <div data-p="node">
-    <div class="step">1 · Install the agent</div><pre>npm install server-lens</pre>
+    <div class="step">1 · Install the agent</div><pre>npm install node-server-lens</pre>
     <div class="step">2 · Add it before your routes (Express, Fastify, Koa, NestJS or plain http)</div>
     <pre id="snipNode"></pre>
   </div>
   <div data-p="next" hidden>
-    <div class="step">1 · <span class="mono">npm install server-lens</span>, then add <span class="mono">instrumentation.ts</span> at the project root</div>
+    <div class="step">1 · <span class="mono">npm install node-server-lens</span>, then add <span class="mono">instrumentation.ts</span> at the project root</div>
     <pre id="snipNext"></pre>
     <div class="step">2 · Keep it out of the bundle in <span class="mono">next.config.js</span></div>
-    <pre>module.exports = { serverExternalPackages: ['server-lens'] };</pre>
+    <pre>module.exports = { serverExternalPackages: ['node-server-lens'] };</pre>
   </div>
   <form data-p="url" hidden id="urlForm">
     <p class="muted">No code needed. The hub checks the URL every 30 seconds and tracks uptime and response time: works for Python, Go, PHP, Java, Rails, static sites, anything with HTTP.</p>
@@ -844,7 +844,7 @@ $('fleet').addEventListener('keydown', (e) => { const c = e.target.closest('[dat
 
 /* ---------- connect dialog ---------- */
 const hubUrl = location.origin + CFG.base;
-$('snipNode').textContent = `const serverLens = require('server-lens');
+$('snipNode').textContent = `const serverLens = require('node-server-lens');
 
 app.use(serverLens({
   name: 'orders-api',
@@ -852,7 +852,7 @@ app.use(serverLens({
 }));`;
 $('snipNext').textContent = `export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
-    const { instrument } = await import('server-lens');
+    const { instrument } = await import('node-server-lens');
     instrument({
       name: 'web',
       hub: { url: '${hubUrl}', key: process.env.SERVER_LENS_KEY },
