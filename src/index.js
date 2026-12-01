@@ -127,12 +127,12 @@ function instrument(opts = {}) {
 function createReporter({ url, key, id, name, interval = 2000 }, src) {
   if (!url) throw new Error('server-lens: hub.url is required');
   const endpoint = `${String(url).replace(/\/+$/, '')}/api/ingest`;
-  let requests = [], logs = [], warned = false, busy = false, serverId = id;
+  let requests = [], logs = [], warned = false, busy = false, serverId = id, pausedUntil = 0;
   const started = Date.now();
-  src.logs.on('log', (e) => { logs.push({ ts: e.ts, level: e.level, msg: e.msg }); if (logs.length > 1000) logs.shift(); });
+  src.logs.on('log', (e) => { if (pausedUntil) return; logs.push({ ts: e.ts, level: e.level, msg: e.msg }); if (logs.length > 1000) logs.shift(); });
 
   async function flush() {
-    if (busy) return;
+    if (busy || Date.now() < pausedUntil) return;
     const info = src.info();
     // The id must not change once chosen, or the hub shows the server twice. Wait (up to 60s) for the
     // HTTP server to start listening so the id can include the port.
@@ -152,7 +152,14 @@ function createReporter({ url, key, id, name, interval = 2000 }, src) {
         method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(8000),
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key || ''}` },
       });
+      if (res.status === 410) { // disconnected in the hub: send nothing, check again in a minute
+        requests = []; logs = [];
+        if (!pausedUntil) process.stderr.write('server-lens: this server was disconnected in the hub; checking again every minute\n');
+        pausedUntil = Date.now() + 60000;
+        return;
+      }
       if (!res.ok) throw new Error(`hub responded ${res.status}`);
+      if (pausedUntil) { pausedUntil = 0; process.stderr.write('server-lens: reconnected to the hub\n'); }
       requests.splice(0, body.requests.length);
       logs.splice(0, body.logs.length);
       warned = false;
@@ -164,7 +171,7 @@ function createReporter({ url, key, id, name, interval = 2000 }, src) {
   timer.unref();
   setTimeout(flush, 500).unref();
   return {
-    request(r) { requests.push({ ts: r.now, method: r.method, route: r.route, path: r.path, status: r.status, ms: r.ms, ip: r.ip }); if (requests.length > 20000) requests.shift(); },
+    request(r) { if (pausedUntil) return; requests.push({ ts: r.now, method: r.method, route: r.route, path: r.path, status: r.status, ms: r.ms, ip: r.ip }); if (requests.length > 20000) requests.shift(); },
     stop: () => clearInterval(timer),
   };
 }

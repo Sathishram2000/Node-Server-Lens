@@ -130,11 +130,30 @@ test('env-only setup: 4 values connect the app to the hub, no dashboard inside t
     assert.strictEqual(agents[0].name, 'env-app');
     assert.ok(agents[0].metrics.routes.has('GET /orders/:id'));
     assert.strictEqual(plain.snapshot(), null); // env hub config also turns the dashboard off when no options are passed
+    const listed = await (await fetch(`${process.env.SERVER_LENS_HUB_URL}/api/servers`, { headers: { authorization: 'Basic ' + Buffer.from('admin:p').toString('base64') } })).json();
+    assert.deepStrictEqual(listed.map((x) => x.name), ['env-app']); // the hub's own entry is hidden once a server is connected
     app.close(); app.closeAllConnections(); lens.close(); plain.close();
   } finally {
     for (const k of ['SERVER_LENS_USER', 'SERVER_LENS_PASS', 'SERVER_LENS_HUB_URL', 'SERVER_LENS_KEY', 'SERVER_LENS_NAME']) delete process.env[k];
     hub.close();
   }
+});
+
+test('disconnect blocks a server until it is reconnected', async () => {
+  const hub = createHub({ key: 'k', dataFile: false, handleSignals: false, captureConsole: false });
+  await new Promise((r) => hub.listen(0, r));
+  const url = `http://127.0.0.1:${hub.server.address().port}`;
+  assert.strictEqual(hub.ingest({ id: 'shop', name: 'Shop' })[0], 200);
+  assert.strictEqual((await fetch(`${url}/api/servers/shop`, { method: 'DELETE' })).status, 200);
+  assert.strictEqual(hub.sources.has('shop'), false);
+  assert.strictEqual(hub.ingest({ id: 'shop', name: 'Shop' })[0], 410); // refused, not re-created
+  assert.strictEqual(hub.sources.has('shop'), false);
+  const snap = await (await fetch(`${url}/api/snapshot`)).json();
+  assert.deepStrictEqual(snap.disconnected.map((d) => d.name), ['Shop']);
+  assert.strictEqual((await fetch(`${url}/api/servers/shop/reconnect`, { method: 'POST' })).status, 200);
+  assert.strictEqual(hub.ingest({ id: 'shop', name: 'Shop' })[0], 200);
+  assert.strictEqual(hub.sources.has('shop'), true);
+  hub.close();
 });
 
 // last: instrument() patches http.Server for the whole process
@@ -148,7 +167,7 @@ test('instrument() captures requests on a plain http server and serves the dashb
   assert.strictEqual(dash.status, 200);
   assert.match(await dash.text(), /Server Lens/);
   const snap = await (await fetch(`${base}/server-lens/api/snapshot`)).json();
-  assert.strictEqual(snap.totals.requests, 2);
+  assert.strictEqual(snap.totals.requests, 2, JSON.stringify(snap.recent.map((r) => r.method + ' ' + r.path + ' ' + r.status)));
   assert.ok(snap.routes.some((r) => r.route === '/items/:id'));
   server.close(); server.closeAllConnections(); lens.close();
 });

@@ -106,6 +106,7 @@ function createDashboard({ base, title = 'Server Lens', auth, interval = 2000, h
     s.server = src.info();
     s.health = src.health();
     s.servers = hub ? sources.list().map(summary) : null;
+    s.disconnected = hub && sources.disconnected ? sources.disconnected() : null;
     s.clients = clients.size;
     return s;
   }

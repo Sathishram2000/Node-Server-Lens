@@ -265,9 +265,26 @@ button.who[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .srvrow .st{grid-column:3;grid-row:1/3;text-align:right;font-size:12px;color:var(--muted);line-height:1.5;padding:0;background:none;border:0}
 .srvrow .st b{font-weight:400;color:var(--text);font-size:14px}
 .kind{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);flex:none;font-style:normal}
-.rm{position:absolute;top:6px;right:6px;color:var(--dim);padding:4px;border-radius:6px;line-height:0;opacity:0}
-.srvrow:hover .rm,.rm:focus-visible{opacity:1}
-.rm:hover{color:var(--red)}
+.srvrow .st{transition:opacity .15s}
+.disc{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;border:1px solid rgba(255,93,114,.35);background:rgba(255,93,114,.1);color:var(--red);font-size:13px;opacity:0;pointer-events:none;transition:opacity .15s,background .15s}
+.disc svg{width:14px;height:14px}
+.disc:hover{background:rgba(255,93,114,.2)}
+.srvrow:hover .disc,.srvrow:focus-within .disc{opacity:1;pointer-events:auto}
+.srvrow:hover .st,.srvrow:focus-within .st{opacity:0}
+@media (hover:none){.disc{opacity:1;pointer-events:auto;position:static;transform:none;grid-column:2/4;justify-self:start;margin-top:8px}.srvrow:hover .st,.srvrow:focus-within .st{opacity:1}}
+.menu-sub{padding:14px 14px 6px;color:var(--muted);font-size:12px;letter-spacing:.04em;text-transform:uppercase;border-top:1px solid var(--line);margin-top:6px}
+.discrow{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px}
+.discrow .nm{flex:1;min-width:0;font-size:14px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.discrow .nm small{display:block;font-size:12px;color:var(--dim)}
+.recon{padding:6px 12px;border-radius:999px;border:1px solid var(--line2);color:var(--text);font-size:13px;flex:none}
+.recon:hover{background:rgba(255,255,255,.08)}
+#confirmDlg{width:min(460px,calc(100% - 32px))}
+#confirmDlg p{color:var(--muted);font-size:15px;line-height:1.55;margin-top:10px}
+#confirmDlg p b{color:var(--text);font-weight:400}
+#toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);z-index:90;padding:12px 18px;border-radius:14px;border:1px solid var(--line2);background:rgba(28,28,31,.95);backdrop-filter:blur(8px);color:var(--text);font-size:14px;box-shadow:0 20px 40px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100vw - 32px)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.btn.danger{background:linear-gradient(180deg,#ff7b8c,#e5485c);color:#1c0a0d;border:0;font-weight:500}
+.btn.danger:hover{filter:brightness(1.06)}
 .menu-add{display:block;width:100%;margin-top:6px;padding:12px;border-radius:14px;border:1px dashed var(--line2);color:var(--muted);font-size:15px}
 .menu-add:hover{color:var(--text);border-color:rgba(255,255,255,.25)}
 .dot.down,.dot.offline{background:var(--red)} .dot.pending{background:var(--dim)} .dot.degraded{background:var(--amber)}
@@ -361,6 +378,7 @@ dialog input.in:focus{border-color:rgba(211,127,246,.6)}
         <div class="menu" id="srvMenu" hidden>
           <div class="menu-h"><span>Servers</span><span class="badge flat" id="fleetCount"></span></div>
           <div id="fleet" role="listbox" aria-label="Servers"></div>
+          <div id="discList"></div>
           <button class="menu-add" id="addBtn">+ Add server</button>
         </div>
       </div>
@@ -460,6 +478,12 @@ dialog input.in:focus{border-color:rgba(211,127,246,.6)}
   </main>
 </div>
 
+<dialog id="confirmDlg" aria-labelledby="cfTitle">
+  <h3 id="cfTitle"></h3>
+  <p id="cfBody"></p>
+  <div class="dlg-foot"><button class="btn" id="cfCancel">Cancel</button><button class="btn danger" id="cfOk"></button></div>
+</dialog>
+
 <dialog id="addDlg">
   <h3>Connect a server</h3>
   <p class="muted">Pick how this server should report to the hub.</p>
@@ -506,7 +530,7 @@ const int = (n) => Math.round(n).toLocaleString('en-US');
 const compact = (n) => n >= 1e6 ? +(n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? +(n / 1e3).toFixed(1) + 'k' : String(+n.toFixed(1));
 const ms = (v) => v >= 1000 ? (v / 1000).toFixed(2) + ' s' : v >= 10 ? Math.round(v) + ' ms' : (v || 0).toFixed(1) + ' ms';
 const bytes = (b) => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? b.toFixed(1) : b) + ' ' + u[i]; };
-const dur = (s) => { s = Math.floor(s); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
+const dur = (s) => { if (s == null || !isFinite(s)) return '–'; s = Math.floor(s); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
 const ago = (ts) => { if (!ts) return '–'; const s = (Date.now() - ts) / 1000; return s < 5 ? 'just now' : s < 60 ? Math.floor(s) + 's ago' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : Math.floor(s / 86400) + 'd ago'; };
 const pad2 = (n) => String(n).padStart(2, '0');
 const hhmm = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
@@ -851,8 +875,10 @@ function renderFleet(s) {
       <div class="nm"><span>${esc(x.name)}</span><em class="kind">${x.kind === 'url' ? 'URL' : x.id === 'hub' ? 'Hub' : 'Agent'}</em></div>
       <div class="st"><b>${compact(x.count)}</b> req/h<br>${x.count ? ms(x.avgMs) : '–'} · <span class="${x.errors ? 'err' : ''}">${x.count ? ((x.errors / x.count) * 100).toFixed(1) + '%' : '–'}</span></div>
       <div class="hs">${esc(x.url || x.host || '')}</div>
-      ${x.id !== 'hub' ? `<button class="rm" data-rm="${esc(x.id)}" aria-label="Remove ${esc(x.name)}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : ''}
+      ${x.id !== 'hub' ? `<button class="disc" data-rm="${esc(x.id)}" data-name="${esc(x.name)}" data-kind="${esc(x.kind)}" aria-label="Disconnect ${esc(x.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v8M6.3 7.3a8 8 0 1 0 11.4 0"/></svg>Disconnect</button>` : ''}
     </div>`).join('');
+  const off = s.disconnected || [];
+  $('discList').innerHTML = off.length ? `<div class="menu-sub">Disconnected</div>` + off.map((d) => `<div class="discrow"><div class="nm">${esc(d.name)}<small>${esc(d.id)} · ${ago(d.at)}</small></div><button class="recon" data-recon="${esc(d.id)}" data-name="${esc(d.name)}">Reconnect</button></div>`).join('') : '';
   if (keep) menu.querySelector(`[data-sid="${CSS.escape(keep)}"]`)?.focus();
 }
 function select(id) {
@@ -866,18 +892,62 @@ $('fleet').addEventListener('click', async (e) => {
   const rm = e.target.closest('[data-rm]');
   if (rm) {
     e.stopPropagation();
-    if (!confirm('Remove this server from the hub? Its stored history is deleted.')) return;
-    await fetch(`${CFG.base}/api/servers/${encodeURIComponent(rm.dataset.rm)}`, { method: 'DELETE' });
-    if (snap && snap.id === rm.dataset.rm) ws.send(JSON.stringify({ type: 'subscribe', id: 'hub' }));
+    const { rm: id, name, kind } = rm.dataset;
+    const ok = await confirmUI({
+      title: `Disconnect ${name}?`,
+      body: kind === 'url'
+        ? `The hub stops checking this URL and <b>deletes its history</b>.`
+        : `The hub stops accepting data from this server and <b>deletes its history</b>. The app keeps running; it just stops reporting here. You can reconnect it later from this menu.`,
+      ok: 'Disconnect',
+    });
+    if (!ok) return;
+    const r = await fetch(`${CFG.base}/api/servers/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!r.ok) return toast(`Could not disconnect ${name}`);
+    toast(`${name} disconnected`);
+    if (snap && snap.id === id) ws.send(JSON.stringify({ type: 'subscribe', id: '' }));
     return;
   }
   const c = e.target.closest('[data-sid]'); if (c) select(c.dataset.sid);
 });
 $('fleet').addEventListener('keydown', (e) => {
-  const c = e.target.closest('[data-sid]'); if (!c) return;
+  const c = e.target.closest('[data-sid]'); if (!c || e.target.closest('button')) return;
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(c.dataset.sid); }
   else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); (e.key === 'ArrowDown' ? c.nextElementSibling : c.previousElementSibling)?.focus(); }
 });
+
+$('discList').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-recon]'); if (!b) return;
+  e.stopPropagation();
+  b.disabled = true;
+  const r = await fetch(`${CFG.base}/api/servers/${encodeURIComponent(b.dataset.recon)}/reconnect`, { method: 'POST' });
+  toast(r.ok ? `${b.dataset.name} can reconnect. It appears within about a minute.` : 'Could not reconnect');
+  b.disabled = false;
+});
+
+/* ---------- confirm dialog + toast ---------- */
+function confirmUI({ title, body, ok }) {
+  const d = $('confirmDlg');
+  $('cfTitle').textContent = title;
+  $('cfBody').innerHTML = body; // body is our own fixed text; names go through textContent in the title
+  $('cfOk').textContent = ok;
+  toggleMenu(false);
+  d.showModal();
+  $('cfCancel').focus();
+  return new Promise((resolve) => {
+    const done = (v) => { d.close(); $('cfOk').onclick = $('cfCancel').onclick = d.oncancel = d.onclick = null; resolve(v); };
+    $('cfOk').onclick = () => done(true);
+    $('cfCancel').onclick = () => done(false);
+    d.oncancel = (e) => { e.preventDefault(); done(false); };
+    d.onclick = (e) => { if (e.target === d) done(false); };
+  });
+}
+let toastT;
+function toast(msg) {
+  let t = $('toast');
+  if (!t) { t = Object.assign(document.createElement('div'), { id: 'toast', role: 'status' }); document.body.appendChild(t); }
+  t.textContent = msg; t.className = 'show';
+  clearTimeout(toastT); toastT = setTimeout(() => (t.className = ''), 3200);
+}
 
 /* ---------- connect dialog ---------- */
 const hubUrl = location.origin + CFG.base;

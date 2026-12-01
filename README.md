@@ -116,7 +116,7 @@ Always review the changes before you commit them.
 
 | Page | What it shows |
 | --- | --- |
-| **Server switcher** *(hub)* | Click the server name at the top right to see every connected server with its status (online, degraded, offline, down), requests in the last hour, latency and error rate. Pick one to switch; you stay on the page you're on. Add or remove servers from the same menu. |
+| **Server switcher** *(hub)* | Click the server name at the top right to see every connected server with its status (online, degraded, offline, down), requests in the last hour, latency and error rate. Pick one to switch; you stay on the page you're on. **Disconnect** a server from the same menu (with confirmation): the hub refuses its reports and deletes its history until you click **Reconnect**. |
 | **Overview** | Total requests, average response time, 5xx error rate and uptime, each with hour-over-hour change, plus the traffic chart and status codes. |
 | **Server Info** | Hostname, IPv4/IPv6 addresses with copy buttons, port, PID, runtime, OS, CPU, memory, environment, uptime and load average. Live charts for CPU, memory, event-loop lag and system memory. |
 | **Traffic** | Request volume with **1h · 24h · Week · Month · Year** filters. Hover a bar for its count, average latency and errors. |
@@ -425,7 +425,8 @@ Paths are relative to the dashboard: `/server-lens` for the agent, `/` for the h
 | `GET /api/logs?server=<id>` | login | Buffered log lines |
 | `POST /api/ingest` | `Bearer <key>` | Hub only: push data ([format](#ingest-schema)) |
 | `POST /api/monitors` | login | Hub only: `{ name, url }` adds an uptime check |
-| `DELETE /api/servers/<id>` | login | Hub only: removes a server and its history |
+| `DELETE /api/servers/<id>` | login | Hub only: disconnects a server (deletes its history; agents are refused with `410` until reconnected) |
+| `POST /api/servers/<id>/reconnect` | login | Hub only: lets a disconnected server report again |
 | `WS /ws?token=…` | page token | The live stream the dashboard uses |
 </details>
 

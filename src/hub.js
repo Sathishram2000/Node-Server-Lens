@@ -21,10 +21,13 @@ function createHub(opts = {}) {
 
   const self = localSource({ id: 'hub', name: opts.name || 'Server Lens Hub', captureConsole: opts.captureConsole !== false });
   const sources = new Map([[self.id, self]]);
-  // hub itself is listed last so the first real server is the default view
+  const blocked = new Map(); // disconnected agent id -> { id, name, at }: their reports are refused until reconnected
   const rank = (s) => (s.health() === 'offline' || s.health() === 'down' ? 1 : 0);
-  const list = () => [...sources.values()].filter((s) => s !== self).sort((a, b) => rank(a) - rank(b)).concat(self); // live servers first
-  const dash = createDashboard({ base, title: opts.title || 'Server Lens', auth: opts.auth, interval: opts.interval, hub: true, sources: { list, get: (id) => sources.get(id) } });
+  const connected = () => [...sources.values()].filter((s) => s !== self);
+  // Live servers first. The hub's own entry only shows until a first server connects, so the page is never empty.
+  const list = () => { const c = connected().sort((a, b) => rank(a) - rank(b)); return c.length ? c : [self]; };
+  const get = (id) => (id === self.id && connected().length ? undefined : sources.get(id));
+  const dash = createDashboard({ base, title: opts.title || 'Server Lens', auth: opts.auth, interval: opts.interval, hub: true, sources: { list, get, disconnected: () => [...blocked.values()] } });
   dash.watch(self);
 
   function addSource(src) { sources.set(src.id, src); dash.watch(src); return src; }
@@ -34,6 +37,7 @@ function createHub(opts = {}) {
     try {
       const saved = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
       if (saved.hub) self.metrics.load(saved.hub);
+      for (const b of saved.blocked || []) if (ID_RE.test(b.id)) blocked.set(b.id, b);
       for (const s of saved.servers || []) {
         if (s.kind === 'url') addSource(urlSource({ id: s.id, name: s.name, url: s.url, interval: checkInterval, saved: s }));
         else addSource(remoteSource({ id: s.id, name: s.name, saved: s }));
@@ -42,7 +46,7 @@ function createHub(opts = {}) {
   }
   function save() {
     if (!dataFile) return;
-    const data = { v: 1, savedAt: Date.now(), hub: self.metrics.toJSON(), servers: [...sources.values()].filter((s) => s !== self).map((s) => s.toJSON()) };
+    const data = { v: 1, savedAt: Date.now(), hub: self.metrics.toJSON(), servers: connected().map((s) => s.toJSON()), blocked: [...blocked.values()] };
     const tmp = `${dataFile}.tmp`;
     try { fs.writeFileSync(tmp, JSON.stringify(data)); fs.renameSync(tmp, dataFile); } catch (e) { console.error(`server-lens: save failed: ${e.message}`); }
   }
@@ -52,6 +56,7 @@ function createHub(opts = {}) {
   // ---- ingest (agents & any language over HTTP) ----
   function ingest(body) {
     if (!body || !ID_RE.test(body.id || '')) return [400, { error: 'id must match ' + ID_RE }];
+    if (blocked.has(body.id)) return [410, { error: 'disconnected from this hub' }];
     let src = sources.get(body.id);
     if (src && src.kind !== 'agent') return [409, { error: 'id belongs to a URL monitor' }];
     if (src === self) return [409, { error: 'reserved id' }];
@@ -112,11 +117,20 @@ function createHub(opts = {}) {
           save();
           return json(res, 201, { id: src.id });
         }
-        const m = sub.match(/^\/api\/servers\/([\w.-]+)$/);
-        if (m && req.method === 'DELETE') {
+        const m = sub.match(/^\/api\/servers\/([\w.-]+)(\/reconnect)?$/);
+        if (m && !m[2] && req.method === 'DELETE') { // disconnect: drop history; agents are refused until reconnected
           const src = sources.get(m[1]);
           if (!src || src === self) return json(res, 404, { error: 'not found' });
-          src.close(); sources.delete(src.id); save();
+          src.close(); sources.delete(src.id);
+          if (src.kind === 'agent') blocked.set(src.id, { id: src.id, name: src.name, at: Date.now() });
+          console.log(`Server disconnected: ${src.name} (${src.id})`);
+          save();
+          return json(res, 200, { ok: true });
+        }
+        if (m && m[2] && req.method === 'POST') {
+          if (!blocked.delete(m[1])) return json(res, 404, { error: 'not disconnected' });
+          console.log(`Server allowed to reconnect: ${m[1]}`);
+          save();
           return json(res, 200, { ok: true });
         }
         return json(res, 404, { error: 'not found' });
@@ -137,7 +151,7 @@ function createHub(opts = {}) {
   if (opts.handleSignals !== false) { process.once('SIGINT', shutdown); process.once('SIGTERM', shutdown); }
 
   return {
-    server, handler, ingest, save, sources,
+    server, handler, ingest, save, sources, blocked,
     listen: (...args) => server.listen(...args),
     close() { clearInterval(saver); save(); dash.close(); for (const s of sources.values()) s.close(); server.close(); },
   };
