@@ -1,6 +1,6 @@
 {
   "name": "node-server-lens",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Self-hosted, real-time monitoring for all your servers: live logs over WebSocket, request traffic with week/month/year history, API stats, uptime checks. Express, Next.js, any Node server, or any language over HTTP.",
   "main": "src/index.js",
   "bin": {
