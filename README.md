@@ -111,7 +111,7 @@ Always review the changes before you commit them.
 
 | Page | What it shows |
 | --- | --- |
-| **Servers** *(hub)* | Every connected server with status (online, degraded, offline, down), requests in the last hour, average latency and error rate. Add or remove servers from the UI. |
+| **Server switcher** *(hub)* | Click the server name at the top right to see every connected server with its status (online, degraded, offline, down), requests in the last hour, latency and error rate. Pick one to switch; you stay on the page you're on. Add or remove servers from the same menu. |
 | **Overview** | Total requests, average response time, 5xx error rate and uptime, each with hour-over-hour change, plus the traffic chart and status codes. |
 | **Server Info** | Hostname, IPv4/IPv6 addresses with copy buttons, port, PID, runtime, OS, CPU, memory, environment, uptime and load average. Live charts for CPU, memory, event-loop lag and system memory. |
 | **Traffic** | Request volume with **1h · 24h · Week · Month · Year** filters. Hover a bar for its count, average latency and errors. |
@@ -211,7 +211,7 @@ require('node-server-lens').instrument({
 <details>
 <summary><b>Any website or API, no code (uptime checks)</b></summary>
 
-In the hub, open **Servers → + Add server → Any URL** and enter a name and a health-check URL. The hub requests it every 30 seconds (change with `--check`) and tracks availability %, response time, status codes, and down/recovery events. Works for any stack, static sites and third-party APIs.
+In the hub, click the server name at the top right, then **+ Add server → Any URL** and enter a name and a health-check URL. The hub requests it every 30 seconds (change with `--check`) and tracks availability %, response time, status codes, and down/recovery events. Works for any stack, static sites and third-party APIs.
 </details>
 
 <details>
@@ -300,7 +300,7 @@ The hub is one Node process that saves history to one JSON file. Give it a **per
 npx node-server-lens --port 4000 --key "$(openssl rand -hex 24)" --user admin --pass 'change-me'
 ```
 
-Click **+ Add server** in the dashboard at any time for copy-paste snippets with your hub URL filled in.
+Click the server name at the top right, then **+ Add server**, at any time for copy-paste snippets with your hub URL filled in.
 
 <details open>
 <summary><b>Docker</b></summary>

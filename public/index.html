@@ -247,21 +247,29 @@ td.path{font-family:var(--mono);font-size:14px;max-width:380px;overflow:hidden;t
 .slow{color:var(--amber)}
 .tfoot{color:var(--muted);font-size:13px;margin-top:14px}
 
-/* ---------- fleet (hub mode) ---------- */
-.fleet{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
-.srvcard{position:relative;text-align:left;padding:18px 20px;border-radius:18px;border:1px solid var(--line);background:rgba(0,0,0,.16);transition:border-color .15s,background .15s;display:flex;flex-direction:column;gap:10px;min-width:0}
-.srvcard:hover{border-color:rgba(255,255,255,.2)}
-.srvcard.sel{border-color:rgba(211,127,246,.55);background:rgba(211,127,246,.07);box-shadow:0 0 0 1px rgba(211,127,246,.25),0 0 30px -10px rgba(211,127,246,.5)}
-.srvcard .nm{display:flex;align-items:center;gap:10px;font-size:17px;padding-right:22px}
-.srvcard .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.srvcard .hs{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.srvcard .st3{display:flex;gap:16px;font-size:13px;color:var(--muted)}
-.srvcard .st3 b{display:block;font-weight:400;font-size:17px;color:var(--text)}
-.kind{font-size:11px;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);flex:none}
-.rm{position:absolute;top:12px;right:12px;color:var(--dim);padding:4px;border-radius:6px;line-height:0}
+/* ---------- server switcher (hub mode) ---------- */
+.switcher{position:relative;min-width:0}
+button.who{cursor:default;text-align:left}
+.hub button.who{cursor:pointer}
+.hub button.who:hover,button.who[aria-expanded="true"]{border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.05)}
+.who .chev{width:14px;height:14px;color:var(--muted);flex:none;transition:transform .2s}
+button.who[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.menu{position:absolute;right:0;top:calc(100% + 10px);z-index:40;width:400px;max-width:calc(100vw - 32px);max-height:min(70vh,560px);overflow:auto;padding:8px;border-radius:22px;border:1px solid var(--line2);background:linear-gradient(180deg,#1c1c1f,#151517);box-shadow:0 30px 60px rgba(0,0,0,.6)}
+.menu-h{display:flex;align-items:center;justify-content:space-between;padding:10px 14px 8px;color:var(--muted);font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+.srvrow{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 14px;border-radius:14px;cursor:pointer;border:1px solid transparent}
+.srvrow:hover,.srvrow:focus-visible{background:rgba(255,255,255,.05)}
+.srvrow.sel{background:rgba(211,127,246,.09);border-color:rgba(211,127,246,.35)}
+.srvrow .nm{display:flex;align-items:center;gap:8px;font-size:15px;min-width:0}
+.srvrow .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srvrow .hs{grid-column:2;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srvrow .st{grid-column:3;grid-row:1/3;text-align:right;font-size:12px;color:var(--muted);line-height:1.5;padding:0;background:none;border:0}
+.srvrow .st b{font-weight:400;color:var(--text);font-size:14px}
+.kind{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);flex:none;font-style:normal}
+.rm{position:absolute;top:6px;right:6px;color:var(--dim);padding:4px;border-radius:6px;line-height:0;opacity:0}
+.srvrow:hover .rm,.rm:focus-visible{opacity:1}
 .rm:hover{color:var(--red)}
-.srvcard.addnew{align-items:center;justify-content:center;border-style:dashed;color:var(--muted);min-height:130px;font-size:16px;flex-direction:row}
-.srvcard.addnew:hover{color:var(--text)}
+.menu-add{display:block;width:100%;margin-top:6px;padding:12px;border-radius:14px;border:1px dashed var(--line2);color:var(--muted);font-size:15px}
+.menu-add:hover{color:var(--text);border-color:rgba(255,255,255,.25)}
 .dot.down,.dot.offline{background:var(--red)} .dot.pending{background:var(--dim)} .dot.degraded{background:var(--amber)}
 dialog{margin:auto;width:min(680px,calc(100% - 32px));max-height:calc(100% - 32px);border-radius:24px;border:1px solid var(--line2);background:linear-gradient(180deg,#1b1b1e,#151517);color:var(--text);padding:30px 32px;box-shadow:0 40px 80px rgba(0,0,0,.6)}
 dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(4px)}
@@ -316,7 +324,6 @@ dialog input.in:focus{border-color:rgba(211,127,246,.6)}
     </div>
     <nav class="nav">
       <a href="#/dashboard" data-page="dashboard"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><path d="M12 3a9 9 0 0 0-9 9v5a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-5a9 9 0 0 0-9-9Zm-1 11h2v4h-2z"/></svg>Dashboard</a>
-      <a href="#/servers" data-page="servers" id="navServers" hidden><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><rect x="3" y="3" width="8" height="8" rx="2.5"/><rect x="13" y="3" width="8" height="8" rx="2.5"/><rect x="3" y="13" width="8" height="8" rx="2.5"/><rect x="13" y="13" width="8" height="8" rx="2.5"/></svg>Servers</a>
       <a href="#/server" data-page="server"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><rect x="3" y="4" width="18" height="7" rx="2.5"/><rect x="3" y="13" width="18" height="7" rx="2.5"/><circle cx="7.5" cy="7.5" r="1.2" fill="#0b0b0c"/><circle cx="7.5" cy="16.5" r="1.2" fill="#0b0b0c"/></svg>Server Info</a>
       <button class="grp" id="grpToggle" aria-expanded="true"><span><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 16v-5M12 16V8M16 16v-3" stroke="#0b0b0c" stroke-width="2" stroke-linecap="round"/></svg>Analytics</span><svg class="chev" style="transform:rotate(180deg)"><use href="#i-chev"/></svg></button>
       <div class="sub" id="subNav">
@@ -342,17 +349,20 @@ dialog input.in:focus{border-color:rgba(211,127,246,.6)}
   <main id="top">
     <header class="top">
       <h1><button class="iconbtn" id="showSide" aria-label="Show sidebar"><svg width="16" height="16"><use href="#i-right"/></svg></button><span id="pageTitle">Overview</span></h1>
-      <a class="who" href="#/servers" id="who" title="Switch server">
-        <span class="avatar" id="avatar">··</span>
-        <span class="host" id="host">Connecting…</span>
-        <span class="conn"><span class="dot" id="connDot"></span><span id="connTxt">Offline</span></span>
-      </a>
+      <div class="switcher" id="switcher">
+        <button class="who" id="who" aria-haspopup="true" aria-expanded="false" title="Switch server">
+          <span class="avatar" id="avatar">··</span>
+          <span class="host" id="host">Connecting…</span>
+          <span class="conn"><span class="dot" id="connDot"></span><span id="connTxt">Offline</span></span>
+          <svg class="chev" id="whoChev" hidden><use href="#i-chev"/></svg>
+        </button>
+        <div class="menu" id="srvMenu" hidden>
+          <div class="menu-h"><span>Servers</span><span class="badge flat" id="fleetCount"></span></div>
+          <div id="fleet" role="listbox" aria-label="Servers"></div>
+          <button class="menu-add" id="addBtn">+ Add server</button>
+        </div>
+      </div>
     </header>
-
-    <section class="card pad grid" id="fleetCard" data-pages="servers">
-      <div class="card-h"><h2>Servers <span class="badge flat" id="fleetCount"></span></h2><button class="pillbtn" id="addBtn">+ Add server</button></div>
-      <div class="fleet" id="fleet"></div>
-    </section>
 
     <section class="grid kpis" aria-label="Key metrics" data-pages="dashboard traffic">
       <div class="card kpi"><div class="lbl">Total Requests</div><div class="val"><span class="num" id="kReq">–</span><span id="kReqB"></span></div></div>
@@ -788,17 +798,17 @@ $('grpToggle').addEventListener('click', () => {
   $('grpToggle').setAttribute('aria-expanded', String(!open));
 });
 /* ---------- pages (hash router) ---------- */
-const PAGES = { dashboard: 'Overview', servers: 'Servers', server: 'Server Info', traffic: 'Traffic', status: 'Status Codes', logs: 'Live Logs', apis: 'API Endpoints', requests: 'Requests' };
+const PAGES = { dashboard: 'Overview', server: 'Server Info', traffic: 'Traffic', status: 'Status Codes', logs: 'Live Logs', apis: 'API Endpoints', requests: 'Requests' };
 let page = 'dashboard';
 function route() {
-  let p = location.hash.replace(/^#\/?/, '') || (CFG.hub ? 'servers' : 'dashboard');
-  if (!PAGES[p] || (p === 'servers' && !CFG.hub)) p = 'dashboard';
+  let p = location.hash.replace(/^#\/?/, '') || 'dashboard';
+  if (!PAGES[p]) p = 'dashboard';
   page = p;
   document.querySelectorAll('[data-pages]').forEach((el) => (el.hidden = !el.dataset.pages.split(' ').includes(p)));
   $('row2').classList.toggle('single', p !== 'dashboard');
   $('pageTitle').textContent = PAGES[p];
   document.title = `${PAGES[p]} · ${CFG.title}`;
-  document.body.className = 'page-' + p;
+  document.body.className = 'page-' + p + (CFG.hub ? ' hub' : '');
   document.querySelectorAll('[data-page]').forEach((a) => a.classList.toggle('active', a.dataset.page === p));
   $('app').classList.remove('drawer');
   scrollTo(0, 0);
@@ -806,27 +816,40 @@ function route() {
   if (p === 'logs') box.scrollTop = box.scrollHeight;
 }
 addEventListener('hashchange', route);
-$('navServers').hidden = !CFG.hub;
-if (!CFG.hub) $('who').removeAttribute('href');
+/* ---------- server switcher ---------- */
+const menu = $('srvMenu');
+function toggleMenu(open = menu.hidden) {
+  if (!CFG.hub) return;
+  menu.hidden = !open;
+  $('who').setAttribute('aria-expanded', String(open));
+  if (open) (menu.querySelector('.srvrow.sel') || menu.querySelector('.srvrow'))?.focus();
+}
+if (CFG.hub) { document.body.classList.add('hub'); $('whoChev').hidden = false; }
+$('who').addEventListener('click', () => toggleMenu());
+document.addEventListener('click', (e) => { if (!menu.hidden && !e.target.closest('#switcher')) toggleMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { toggleMenu(false); $('who').focus(); } });
 
 /* ---------- data flow ---------- */
 const snapSeen = (s) => (s.servers || []).find((x) => x.id === s.id)?.lastSeen;
 function renderFleet(s) {
   if (!CFG.hub || !s.servers) return;
   $('fleetCount').textContent = s.servers.length;
-  $('fleet').innerHTML = s.servers.map((x) => `<div class="srvcard${x.id === s.id ? ' sel' : ''}" role="button" tabindex="0" data-sid="${esc(x.id)}">
-      ${x.id !== 'hub' ? `<button class="rm" data-rm="${esc(x.id)}" aria-label="Remove ${esc(x.name)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : ''}
-      <div class="nm"><span class="dot ${x.health === 'healthy' ? 'ok' : esc(x.health)}"></span><span>${esc(x.name)}</span><em class="kind">${x.kind === 'url' ? 'URL' : x.id === 'hub' ? 'Hub' : 'Agent'}</em></div>
+  const keep = menu.contains(document.activeElement) && document.activeElement.dataset.sid;
+  $('fleet').innerHTML = s.servers.map((x) => `<div class="srvrow${x.id === s.id ? ' sel' : ''}" role="option" aria-selected="${x.id === s.id}" tabindex="0" data-sid="${esc(x.id)}">
+      <span class="dot ${x.health === 'healthy' ? 'ok' : esc(x.health)}" title="${esc(x.health)}"></span>
+      <div class="nm"><span>${esc(x.name)}</span><em class="kind">${x.kind === 'url' ? 'URL' : x.id === 'hub' ? 'Hub' : 'Agent'}</em></div>
+      <div class="st"><b>${compact(x.count)}</b> req/h<br>${x.count ? ms(x.avgMs) : '–'} · <span class="${x.errors ? 'err' : ''}">${x.count ? ((x.errors / x.count) * 100).toFixed(1) + '%' : '–'}</span></div>
       <div class="hs">${esc(x.url || x.host || '')}</div>
-      <div class="st3"><div><b>${compact(x.count)}</b>req / 1h</div><div><b>${x.count ? ms(x.avgMs) : '–'}</b>avg</div><div><b class="${x.errors ? 'err' : ''}">${x.count ? ((x.errors / x.count) * 100).toFixed(1) + '%' : '–'}</b>errors</div></div>
-    </div>`).join('') + `<button class="srvcard addnew" data-add>+ Add server</button>`;
+      ${x.id !== 'hub' ? `<button class="rm" data-rm="${esc(x.id)}" aria-label="Remove ${esc(x.name)}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : ''}
+    </div>`).join('');
+  if (keep) menu.querySelector(`[data-sid="${CSS.escape(keep)}"]`)?.focus();
 }
 function select(id) {
   if (!ws || ws.readyState !== 1) return;
-  if (snap && snap.id === id) { location.hash = '#/dashboard'; return; }
+  toggleMenu(false);
+  if (snap && snap.id === id) return;
   try { localStorage.setItem('sl-server', id); } catch {}
   ws.send(JSON.stringify({ type: 'subscribe', id }));
-  location.hash = '#/dashboard';
 }
 $('fleet').addEventListener('click', async (e) => {
   const rm = e.target.closest('[data-rm]');
@@ -837,10 +860,13 @@ $('fleet').addEventListener('click', async (e) => {
     if (snap && snap.id === rm.dataset.rm) ws.send(JSON.stringify({ type: 'subscribe', id: 'hub' }));
     return;
   }
-  if (e.target.closest('[data-add]')) return openAdd();
   const c = e.target.closest('[data-sid]'); if (c) select(c.dataset.sid);
 });
-$('fleet').addEventListener('keydown', (e) => { const c = e.target.closest('[data-sid]'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(c.dataset.sid); } });
+$('fleet').addEventListener('keydown', (e) => {
+  const c = e.target.closest('[data-sid]'); if (!c) return;
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(c.dataset.sid); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); (e.key === 'ArrowDown' ? c.nextElementSibling : c.previousElementSibling)?.focus(); }
+});
 
 /* ---------- connect dialog ---------- */
 const hubUrl = location.origin + CFG.base;
@@ -870,7 +896,7 @@ $('snipApi').textContent = `curl -X POST ${hubUrl}/api/ingest \\
     "requests": [{ "ts": 1733040000000, "method": "GET", "route": "/invoices/:id", "status": 200, "ms": 18 }],
     "logs": [{ "ts": 1733040000000, "level": "info", "msg": "invoice sent" }]
   }'`;
-function openAdd() { $('addDlg').showModal(); }
+function openAdd() { toggleMenu(false); $('addDlg').showModal(); }
 $('addBtn').addEventListener('click', openAdd);
 $('addTabs').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
