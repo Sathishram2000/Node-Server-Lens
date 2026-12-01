@@ -3,17 +3,52 @@
   "version": "0.1.0",
   "description": "Self-hosted, real-time monitoring for all your servers: live logs over WebSocket, request traffic with week/month/year history, API stats, uptime checks. Express, Next.js, any Node server, or any language over HTTP.",
   "main": "src/index.js",
-  "bin": { "server-lens": "bin/server-lens.js" },
+  "bin": {
+    "server-lens": "bin/server-lens.js"
+  },
   "types": "src/index.d.ts",
-  "files": ["src", "public", "bin"],
+  "files": [
+    "src",
+    "public",
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "demo": "node example/demo.js",
     "hub": "node bin/server-lens.js",
-    "test": "node --test"
+    "test": "node --test",
+    "prepublishOnly": "npm test"
   },
-  "keywords": ["nextjs", "uptime", "hub", "self-hosted", "monitoring", "dashboard", "express", "middleware", "logs", "metrics", "websocket", "status", "apm"],
-  "repository": { "type": "git", "url": "git+https://github.com/Sathishram2000/Server-Lens.git" },
+  "keywords": [
+    "nextjs",
+    "uptime",
+    "hub",
+    "self-hosted",
+    "monitoring",
+    "dashboard",
+    "express",
+    "middleware",
+    "logs",
+    "metrics",
+    "websocket",
+    "status",
+    "apm"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sathishram2000/Server-Lens.git"
+  },
   "license": "MIT",
-  "engines": { "node": ">=18" },
-  "dependencies": { "ws": "^8.18.0" }
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "author": "Sathish Ramasamy",
+  "homepage": "https://github.com/Sathishram2000/Server-Lens#readme",
+  "bugs": {
+    "url": "https://github.com/Sathishram2000/Server-Lens/issues"
+  }
 }
