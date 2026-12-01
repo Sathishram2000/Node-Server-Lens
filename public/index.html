@@ -999,7 +999,12 @@ function setConn(on, txt) {
   $('connDot').className = 'dot ' + (on ? 'ok' : 'bad');
   $('connTxt').textContent = txt || (on ? 'Live' : 'Offline');
 }
-let retry = 0;
+let retry = 0, gone = false;
+function stopRetrying() {
+  gone = true;
+  setConn(false, 'Not served here');
+  toast('This dashboard is no longer served at this address. If the app now reports to a hub, open the hub instead.');
+}
 function connect() {
   let want = ''; try { want = localStorage.getItem('sl-server') || ''; } catch {}
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${CFG.ws}?token=${encodeURIComponent(CFG.token)}${CFG.hub && want ? '&server=' + encodeURIComponent(want) : ''}`);
@@ -1011,11 +1016,16 @@ function connect() {
     else if (m.type === 'log') addLog(m.data);
   };
   ws.onclose = () => {
+    if (gone) return;
     setConn(false, 'Reconnecting…');
     retry++;
-    // server restarted → our token is stale; reload once the server answers again
-    if (retry > 2) fetch(API, { cache: 'no-store' }).then((r) => { if (r.ok || r.status === 401) location.reload(); })  // 401: session expired → login page.catch(() => {});
-    setTimeout(connect, Math.min(10000, 500 * 2 ** retry));
+    if (retry > 2) {
+      fetch(API, { cache: 'no-store' }).then((r) => {
+        if (r.ok || r.status === 401) location.reload(); // restarted (stale token) or session expired → reload / login
+        else if (r.status === 404) stopRetrying(); // this app no longer serves the dashboard (e.g. it now reports to a hub)
+      }).catch(() => {});
+    }
+    setTimeout(() => { if (!gone) connect(); }, Math.min(10000, 500 * 2 ** retry));
   };
 }
 renderLogs();
