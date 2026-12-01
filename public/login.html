@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · Server Lens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --line:rgba(255,255,255,.075);--line2:rgba(255,255,255,.12);--text:#f2f2f4;--muted:#8c8c93;
+  --purple:#d37ff6;--lime:#c2ec44;--red:#ff5d72;--redbg:rgba(255,80,100,.13);
+  --noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  min-height:100vh;display:grid;place-items:center;padding:24px 16px;
+  font-family:'Inter',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:300;color:var(--text);-webkit-font-smoothing:antialiased;
+  background:radial-gradient(1100px 700px at 90% 110%,#262629 0%,transparent 60%),radial-gradient(800px 500px at 10% -10%,#1a1a1d 0%,transparent 60%),#0b0b0c;
+}
+body::after{content:"";position:fixed;inset:0;background:var(--noise);opacity:.07;pointer-events:none;mix-blend-mode:overlay}
+.card{
+  position:relative;width:min(420px,100%);padding:40px 36px 34px;border-radius:28px;border:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 40px 80px -30px rgba(0,0,0,.8);
+}
+.card::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--noise);opacity:.09;mix-blend-mode:overlay;pointer-events:none}
+.logo{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:400;letter-spacing:-.02em;margin-bottom:34px}
+.logo svg{width:30px;height:30px}
+h1{font-weight:300;font-size:32px;letter-spacing:-.025em;margin-bottom:8px}
+.sub{color:var(--muted);font-size:15px;margin-bottom:28px}
+label{display:block;color:var(--muted);font-size:14px;margin:0 0 8px}
+.field{position:relative;margin-bottom:18px}
+input{
+  width:100%;padding:14px 18px;border-radius:16px;border:1px solid var(--line2);background:rgba(0,0,0,.28);
+  color:var(--text);font:inherit;font-size:16px;font-weight:400;outline:0;transition:border-color .15s,box-shadow .15s;
+}
+input:focus{border-color:rgba(211,127,246,.65);box-shadow:0 0 0 4px rgba(211,127,246,.12)}
+.field input[type=password],.field input.pw{padding-right:72px}
+.show{position:absolute;right:10px;bottom:9px;padding:6px 10px;border-radius:10px;border:0;background:rgba(255,255,255,.06);color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
+.show:hover{color:var(--text)}
+.err{display:none;align-items:center;gap:8px;padding:11px 14px;border-radius:12px;background:var(--redbg);color:var(--red);font-size:14px;margin:4px 0 16px}
+.err.on{display:flex}
+button.go{
+  width:100%;margin-top:8px;padding:14px;border:0;border-radius:999px;cursor:pointer;
+  background:linear-gradient(180deg,#e9aaff,#b866e6);color:#160a1c;font:inherit;font-size:16px;font-weight:500;
+  box-shadow:0 10px 30px -10px rgba(214,128,250,.7);transition:filter .15s,transform .1s;
+}
+button.go:hover{filter:brightness(1.06)}
+button.go:active{transform:translateY(1px)}
+button.go[disabled]{opacity:.6;cursor:wait}
+.foot{display:flex;align-items:center;gap:8px;justify-content:center;color:var(--muted);font-size:13px;margin-top:22px}
+.dot{width:7px;height:7px;border-radius:50%;background:#4fd16b}
+:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="logo">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" fill="none" stroke="#c2ec44" stroke-width="5"/><circle cx="16" cy="16" r="4.5" fill="#f2f2f4"/></svg>
+    <span id="title">Server Lens</span>
+  </div>
+  <h1>Welcome back</h1>
+  <p class="sub">Sign in to view your servers.</p>
+  <form id="f" method="post" action="__SL_LOGIN__" novalidate>
+    <div class="err" id="err" role="alert"></div>
+    <div class="field">
+      <label for="u">Username</label>
+      <input id="u" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required autofocus>
+    </div>
+    <div class="field">
+      <label for="p">Password</label>
+      <input id="p" name="password" type="password" class="pw" autocomplete="current-password" required>
+      <button type="button" class="show" id="show" aria-label="Show password">Show</button>
+    </div>
+    <button class="go" id="go">Sign in</button>
+  </form>
+  <div class="foot"><span class="dot"></span>Secure session · stays signed in for 7 days</div>
+</main>
+<script>
+(() => {
+  const CFG = __SL_CONFIG__;
+  document.getElementById('title').textContent = CFG.title;
+  document.title = 'Sign in · ' + CFG.title;
+  const f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go'), p = document.getElementById('p');
+  const fail = (m) => { err.textContent = m; err.classList.add('on'); };
+  if (CFG.error) fail(CFG.error);
+  document.getElementById('show').addEventListener('click', (e) => {
+    const on = p.type === 'password';
+    p.type = on ? 'text' : 'password';
+    e.currentTarget.textContent = on ? 'Hide' : 'Show';
+    e.currentTarget.setAttribute('aria-label', on ? 'Hide password' : 'Show password');
+  });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    err.classList.remove('on');
+    if (!f.username.value || !p.value) return fail('Enter your username and password.');
+    go.disabled = true; go.textContent = 'Signing in…';
+    try {
+      const r = await fetch(CFG.login, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: f.username.value, password: p.value }), credentials: 'same-origin' });
+      if (r.ok) return location.replace(CFG.next);
+      const out = await r.json().catch(() => ({}));
+      fail(out.error || 'Sign in failed.');
+      p.select();
+    } catch { fail('Cannot reach the server. Try again.'); }
+    go.disabled = false; go.textContent = 'Sign in';
+  });
+})();
+</script>
+</body>
+</html>

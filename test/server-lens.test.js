@@ -53,13 +53,46 @@ test('hub ingest validates input and records remote data', () => {
   hub.close();
 });
 
-test('dashboard auth blocks without credentials', async () => {
+test('login: styled page, cookie session, basic auth, logout, throttling', async () => {
   const lens = serverLens({ captureConsole: false, auth: { username: 'a', password: 'b' } });
   const server = http.createServer((req, res) => lens(req, res, () => res.end('app')));
   await new Promise((r) => server.listen(0, r));
-  const url = `http://127.0.0.1:${server.address().port}/server-lens/api/snapshot`;
-  assert.strictEqual((await fetch(url)).status, 401);
-  assert.strictEqual((await fetch(url, { headers: { authorization: 'Basic ' + Buffer.from('a:b').toString('base64') } })).status, 200);
+  const base = `http://127.0.0.1:${server.address().port}/server-lens`;
+  const post = (path, body, headers = {}) => fetch(base + path, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+
+  // signed out: our login page, never the browser's basic-auth prompt
+  const page = await fetch(base + '/');
+  assert.strictEqual(page.status, 401);
+  assert.strictEqual(page.headers.get('www-authenticate'), null);
+  assert.match(await page.text(), /Welcome back/);
+  assert.strictEqual((await fetch(base + '/api/snapshot')).status, 401);
+
+  // wrong password, then right one
+  assert.strictEqual((await post('/login', { username: 'a', password: 'x' })).status, 401);
+  const ok = await post('/login', { username: 'a', password: 'b' });
+  assert.strictEqual(ok.status, 200);
+  const setCookie = ok.headers.get('set-cookie');
+  assert.match(setCookie, /HttpOnly/); assert.match(setCookie, /SameSite=Strict/);
+  const cookie = setCookie.split(';')[0];
+  assert.strictEqual((await fetch(base + '/api/snapshot', { headers: { cookie } })).status, 200);
+  assert.match(await (await fetch(base + '/', { headers: { cookie } })).text(), /"signOut":true/);
+
+  // tampered cookie is rejected; basic auth still works for scripts
+  assert.strictEqual((await fetch(base + '/api/snapshot', { headers: { cookie: cookie.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')) } })).status, 401);
+  assert.strictEqual((await fetch(base + '/api/snapshot', { headers: { authorization: 'Basic ' + Buffer.from('a:b').toString('base64') } })).status, 200);
+
+  // plain HTML form post (no JS) redirects into the dashboard
+  const form = await fetch(base + '/login', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'username=a&password=b' });
+  assert.strictEqual(form.status, 303);
+
+  // logout clears the cookie
+  const out = await fetch(base + '/logout', { method: 'POST', redirect: 'manual', headers: { cookie } });
+  assert.match(out.headers.get('set-cookie'), /Max-Age=0/);
+
+  // throttling after repeated failures
+  for (let i = 0; i < 10; i++) await post('/login', { username: 'a', password: 'nope' });
+  assert.strictEqual((await post('/login', { username: 'a', password: 'b' })).status, 429);
+
   server.close(); server.closeAllConnections(); lens.close();
 });
 

@@ -120,7 +120,7 @@ Always review the changes before you commit them.
 | **API Endpoints** | Every route with calls, share of traffic, avg / p95 / max latency, errors and last call. Sorted by **most called**; also by slowest, most errors, recently called or name. `/users/42` and `/users/43` are grouped as `/users/:id`. |
 | **Requests** | The latest requests with method, path, status, duration and client IP. Search and an "errors only" filter. |
 
-Also included: a `/health` endpoint for load balancers, optional login, uptime checks with down/recovery alerts in the logs, auto-reconnect, and a mobile layout.
+Also included: a styled sign-in page with 7-day sessions and a sign-out button, a `/health` endpoint for load balancers, uptime checks with down/recovery alerts in the logs, auto-reconnect, and a mobile layout.
 
 ## 🧭 How it works
 
@@ -394,7 +394,7 @@ Serverless platforms (Vercel functions, AWS Lambda) aren't a good fit for the **
 | Option | Default | Description |
 | --- | --- | --- |
 | `path` | `'/server-lens'` | Where the embedded dashboard is served |
-| `auth` | none | `{ username, password }` for a login, or `(req) => boolean` |
+| `auth` | none | `{ username, password }` shows the sign-in page; or `(req) => boolean` to plug in your own auth |
 | `dashboard` | `true` | `false` turns off the embedded dashboard (hub reporting only) |
 | `hub` | none | `{ url, key, id?, name?, interval? }` to report to a hub |
 | `name` | hostname | Display name |
@@ -445,7 +445,8 @@ Paths are relative to the dashboard: `/server-lens` for the agent, `/` for the h
 ## 🔒 Security
 
 - **Turn on the login** (`auth`, or `SERVER_LENS_USER` + `SERVER_LENS_PASS` on the hub). Logs and server details can contain sensitive data. The agent prints a warning when `NODE_ENV=production` and no login is set.
-- **Use HTTPS** in front of the hub, because the login and the ingest key travel in request headers.
+- **How sign-in works:** a sign-in page (not the browser's pop-up) creates a signed, `HttpOnly`, `SameSite=Strict` session cookie that lasts 7 days (`Secure` on HTTPS). Sessions survive restarts; changing the password signs everyone out. After 10 wrong attempts from one IP, sign-in is paused for 15 minutes. Scripts and `curl` can still use HTTP Basic auth.
+- **Use HTTPS** in front of the hub, because the session cookie and the ingest key travel in request headers.
 - The ingest key is checked in constant time. Payloads are size-limited (4 MB), validated and truncated, and the number of tracked routes is capped so URL scanners can't use up memory.
 - The live connection needs a random per-process token that only appears in the logged-in page.
 - Uptime checks make the hub request URLs that logged-in users enter. Only give dashboard access to people you trust.

@@ -6,6 +6,9 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
 const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+const LOGIN = fs.readFileSync(path.join(__dirname, '..', 'public', 'login.html'), 'utf8');
+const SESSION_DAYS = 7;
+const MAX_FAILS = 10, FAIL_WINDOW = 15 * 60 * 1000;
 const hash = (s) => crypto.createHash('sha256').update(String(s)).digest();
 const safeEqual = (a, b) => crypto.timingSafeEqual(hash(a), hash(b));
 
@@ -28,12 +31,66 @@ function createDashboard({ base, title = 'Server Lens', auth, interval = 2000, h
 
   const send = (ws, msg) => { try { ws.send(JSON.stringify(msg)); } catch { /* socket gone */ } };
 
+  // Sessions: a signed "expiry.signature" cookie. The key comes from the credentials, so sessions
+  // survive restarts and changing the password signs everyone out.
+  const login = auth && typeof auth === 'object';
+  const key = login ? hash(`server-lens-session:${base}:${auth.username}:${auth.password}`) : null;
+  const sign = (v) => crypto.createHmac('sha256', key).update(String(v)).digest('base64url');
+  const cookieName = login ? 'sl_' + sign('cookie-name').slice(0, 10) : '';
+  const fails = new Map(); // ip -> { n, first }
+
+  function validSession(req) {
+    const m = (req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${cookieName}=([^;]+)`));
+    if (!m) return false;
+    const [exp, sig] = decodeURIComponent(m[1]).split('.');
+    return Number(exp) > Date.now() && !!sig && safeEqual(sig, sign(exp));
+  }
+
   function authorized(req) {
     if (!auth) return true;
     if (typeof auth === 'function') return !!auth(req);
-    const h = req.headers.authorization || '';
-    if (!h.startsWith('Basic ')) return false;
-    return safeEqual(Buffer.from(h.slice(6), 'base64').toString(), `${auth.username}:${auth.password}`);
+    if (validSession(req)) return true;
+    const h = req.headers.authorization || ''; // Basic auth still works for curl / scripts
+    return h.startsWith('Basic ') && safeEqual(Buffer.from(h.slice(6), 'base64').toString(), `${auth.username}:${auth.password}`);
+  }
+
+  function cookie(req, value, maxAge) {
+    const secure = req.socket.encrypted || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+    return `${cookieName}=${value}; Path=${base || '/'}; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`;
+  }
+
+  function loginPage(res, code, error) {
+    const cfg = JSON.stringify({ title, login: `${base}/login`, next: `${base}/`, error: error || '' }).replace(/</g, '\\u003c');
+    res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff' });
+    res.end(LOGIN.replace('__SL_CONFIG__', cfg).replace('__SL_LOGIN__', `${base}/login`));
+    return true;
+  }
+
+  async function handleLogin(req, res) {
+    const ip = req.socket.remoteAddress || '';
+    const now = Date.now();
+    const f = fails.get(ip);
+    if (f && now - f.first > FAIL_WINDOW) fails.delete(ip);
+    const wantsHtml = !String(req.headers['content-type'] || '').includes('json');
+    const reply = (code, error) => (wantsHtml ? loginPage(res, code, error) : json(res, code, { error }));
+    if ((fails.get(ip) || {}).n >= MAX_FAILS) {
+      res.setHeader('Retry-After', String(Math.ceil(FAIL_WINDOW / 1000)));
+      return reply(429, 'Too many attempts. Try again in 15 minutes.');
+    }
+    let body;
+    try { body = await readForm(req); } catch { return reply(400, 'Invalid request.'); }
+    const ok = safeEqual(String(body.username || ''), auth.username) & safeEqual(String(body.password || ''), auth.password); // no short-circuit
+    if (!ok) {
+      const e = fails.get(ip) || { n: 0, first: now };
+      e.n++; fails.set(ip, e);
+      if (fails.size > 10000) fails.clear(); // memory guard
+      return reply(401, 'Wrong username or password.');
+    }
+    fails.delete(ip);
+    const exp = now + SESSION_DAYS * 864e5;
+    res.setHeader('Set-Cookie', cookie(req, `${exp}.${sign(exp)}`, SESSION_DAYS * 86400));
+    if (wantsHtml) { res.writeHead(303, { Location: `${base}/` }); res.end(); return true; }
+    return json(res, 200, { ok: true });
   }
 
   function summary(src) {
@@ -105,12 +162,19 @@ function createDashboard({ base, title = 'Server Lens', auth, interval = 2000, h
       const src = sources.list()[0];
       return json(res, 200, { status: src ? src.health() : 'unknown', uptime: process.uptime(), timestamp: Date.now() });
     }
-    if (!authorized(req)) {
-      res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Server Lens"', 'Content-Type': 'text/plain' });
-      return res.end('Authentication required');
+    if (login && sub === '/login' && req.method === 'POST') { handleLogin(req, res); return true; }
+    if (login && sub === '/logout' && req.method === 'POST') {
+      res.writeHead(303, { 'Set-Cookie': cookie(req, '', 0), Location: `${base}/` });
+      res.end();
+      return true;
     }
+    if (!authorized(req)) {
+      if (login && req.method === 'GET' && (sub === '/' || sub === '/login')) return loginPage(res, 401);
+      return json(res, 401, { error: 'Sign in required' });
+    }
+    if (sub === '/login' && req.method === 'GET') { res.writeHead(303, { Location: `${base}/` }); res.end(); return true; }
     if (sub === '/' && req.method === 'GET') {
-      const cfg = JSON.stringify({ base, ws: `${base}/ws`, token, title, interval, hub }).replace(/</g, '\\u003c');
+      const cfg = JSON.stringify({ base, ws: `${base}/ws`, token, title, interval, hub, signOut: !!login && validSession(req) }).replace(/</g, '\\u003c');
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff' });
       return res.end(HTML.replace('__SL_CONFIG__', cfg));
     }
@@ -132,6 +196,22 @@ function createDashboard({ base, title = 'Server Lens', auth, interval = 2000, h
   }
 
   return { handle, handleUpgrade, isWs, authorized, watch, snapshot, close, base };
+}
+
+/** Reads a small JSON or urlencoded body (or uses one a body parser already read). */
+function readForm(req, limit = 8 * 1024) {
+  if (req.body && typeof req.body === 'object') return Promise.resolve(req.body);
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > limit) { req.destroy(); reject(new Error('too large')); } else chunks.push(c); });
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString();
+      try {
+        resolve(String(req.headers['content-type'] || '').includes('json') ? JSON.parse(raw || '{}') : Object.fromEntries(new URLSearchParams(raw)));
+      } catch (e) { reject(e); }
+    });
+    req.on('error', reject);
+  });
 }
 
 function json(res, code, body) {

@@ -344,7 +344,8 @@ dialog input.in:focus{border-color:rgba(211,127,246,.6)}
       <a href="#/requests" data-page="requests"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><path d="M21 3 3 10.5l7 2.5 2.5 7z"/></svg>Requests</a>
     </nav>
     <div class="side-bottom">
-      <nav class="nav"><a href="https://github.com/Sathishram2000/Node-Server-Lens#readme" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><path d="M6 3h9l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 12h8M8 16h5" stroke="#0b0b0c" stroke-width="1.8" stroke-linecap="round"/></svg>Documentation</a></nav>
+      <nav class="nav"><a href="https://github.com/Sathishram2000/Node-Server-Lens#readme" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><path d="M6 3h9l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 12h8M8 16h5" stroke="#0b0b0c" stroke-width="1.8" stroke-linecap="round"/></svg>Documentation</a>
+        <form id="signOut" method="post" hidden><button class="grp" type="submit"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" opacity=".85"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg>Sign out</span></button></form></nav>
       <hr>
       <div class="help">
         <h4>Like Server Lens?</h4>
@@ -829,6 +830,8 @@ function route() {
   if (p === 'logs') box.scrollTop = box.scrollHeight;
 }
 addEventListener('hashchange', route);
+if (CFG.signOut) { $('signOut').hidden = false; $('signOut').action = `${CFG.base}/logout`; }
+
 /* ---------- server switcher ---------- */
 const menu = $('srvMenu');
 function toggleMenu(open = menu.hidden) {
@@ -969,7 +972,7 @@ function connect() {
     setConn(false, 'Reconnecting…');
     retry++;
     // server restarted → our token is stale; reload once the server answers again
-    if (retry > 2) fetch(API, { cache: 'no-store' }).then((r) => { if (r.ok) location.reload(); }).catch(() => {});
+    if (retry > 2) fetch(API, { cache: 'no-store' }).then((r) => { if (r.ok || r.status === 401) location.reload(); })  // 401: session expired → login page.catch(() => {});
     setTimeout(connect, Math.min(10000, 500 * 2 ** retry));
   };
 }
