@@ -1,0 +1,145 @@
+'use strict';
+const http = require('http');
+const https = require('https');
+const { normalizePath } = require('./metrics');
+const { localSource } = require('./source');
+const { createDashboard, normBase } = require('./dashboard');
+const { createHub } = require('./hub');
+
+/**
+ * Create a Server Lens agent. It is an Express/Connect-style middleware:
+ *   app.use(serverLens())
+ * plain node http:
+ *   http.createServer((req, res) => lens(req, res, () => handler(req, res)))
+ * or, for any Node server (Next.js, Fastify, Koa, NestJS…), use serverLens.instrument().
+ */
+function serverLens(opts = {}) {
+  const base = normBase(opts.path);
+  const ignore = opts.ignore || [];
+  const src = localSource({ name: opts.name, captureConsole: opts.captureConsole !== false, maxLogs: opts.maxLogs, maxRoutes: opts.maxRoutes, maxRecent: opts.maxRecent });
+  const metrics = src.metrics;
+
+  const dash = opts.dashboard === false ? null : createDashboard({
+    base, title: opts.title || 'Server Lens', auth: opts.auth, interval: opts.interval,
+    sources: { list: () => [src], get: () => src },
+  });
+  if (dash) dash.watch(src);
+  if (dash && !opts.auth && process.env.NODE_ENV === 'production') {
+    process.emitWarning(`server-lens: dashboard at ${base || '/'} has no auth. Pass { auth: { username, password } } in production.`);
+  }
+
+  const reporter = opts.hub ? createReporter(opts.hub, src) : null;
+  let attached = false;
+
+  function bind(server) { if (!src.httpServer && server) src.httpServer = server; }
+
+  function attach(server) {
+    bind(server);
+    if (attached || !dash || !server || typeof server.on !== 'function') return lens;
+    attached = true;
+    server.on('upgrade', (req, socket, head) => { if (dash.isWs(req)) dash.handleUpgrade(req, socket, head); });
+    return lens;
+  }
+
+  function record(req, res, pathname) {
+    const start = process.hrtime.bigint();
+    res.once('finish', () => {
+      const ms = Number(process.hrtime.bigint() - start) / 1e6;
+      const route = req.route && typeof req.route.path === 'string' ? (req.baseUrl || '') + req.route.path : normalizePath(pathname);
+      const r = { method: req.method, route, status: res.statusCode, ms, path: pathname, ip: clientIp(req), now: Date.now() };
+      metrics.record(r);
+      if (reporter) reporter.request(r);
+    });
+  }
+
+  function lens(req, res, next) {
+    if (!attached && req.socket && req.socket.server) attach(req.socket.server);
+    const pathname = (req.originalUrl || req.url || '/').split('?')[0];
+    if (dash && (pathname === base || pathname.startsWith(`${base}/`))) {
+      if (dash.handle(req, res, pathname) !== false) return;
+    }
+    if (!ignore.some((p) => (p instanceof RegExp ? p.test(pathname) : pathname.startsWith(p)))) record(req, res, pathname);
+    if (next) next();
+  }
+
+  lens.attach = attach;
+  lens.bind = bind;
+  lens.isWs = (req) => !!dash && dash.isWs(req);
+  lens.handleUpgrade = (req, socket, head) => dash.handleUpgrade(req, socket, head);
+  lens.snapshot = () => dash && dash.snapshot(src);
+  lens.metrics = metrics;
+  lens.logs = src.logs;
+  /** Push a line from any logger (pino, winston, …) into the live log stream. */
+  lens.log = (level, ...args) => src.logs.add(level, ...args);
+  lens.close = () => { if (dash) dash.close(); if (reporter) reporter.stop(); src.close(); };
+  return lens;
+}
+
+/**
+ * Monitor every HTTP server in this Node process without touching your routes.
+ * Works with Next.js (instrumentation.ts), Fastify, Koa, NestJS, Hapi, raw http/https.
+ */
+function instrument(opts = {}) {
+  if (instrument.lens) return instrument.lens;
+  const lens = serverLens({ ...opts, ignore: ['/_next/', '/__nextjs', '/favicon.ico', ...(opts.ignore || [])] });
+  for (const S of [http.Server, https.Server]) {
+    const orig = S.prototype.emit;
+    S.prototype.emit = function (ev, a, b, c) {
+      if (ev === 'request') { lens.bind(this); lens(a, b, () => orig.call(this, ev, a, b)); return true; }
+      if (ev === 'upgrade' && lens.isWs(a)) { lens.bind(this); lens.handleUpgrade(a, b, c); return true; }
+      return orig.apply(this, arguments);
+    };
+  }
+  instrument.lens = lens;
+  return lens;
+}
+
+/** Batches requests, logs and system samples and pushes them to a Server Lens hub. */
+function createReporter({ url, key, id, name, interval = 5000 }, src) {
+  if (!url) throw new Error('server-lens: hub.url is required');
+  const endpoint = `${String(url).replace(/\/+$/, '')}/api/ingest`;
+  let requests = [], logs = [], warned = false, busy = false;
+  src.logs.on('log', (e) => { logs.push({ ts: e.ts, level: e.level, msg: e.msg }); if (logs.length > 1000) logs.shift(); });
+
+  async function flush() {
+    if (busy) return;
+    busy = true;
+    const info = src.info();
+    const body = {
+      id: id || `${info.hostname}-${info.port || 'app'}`.toLowerCase().replace(/[^\w.-]+/g, '-'),
+      name: name || src.name, info,
+      sample: src.metrics.samples[src.metrics.samples.length - 1],
+      requests: requests.slice(0, 5000), logs: logs.slice(0, 1000),
+    };
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(8000),
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${key || ''}` },
+      });
+      if (!res.ok) throw new Error(`hub responded ${res.status}`);
+      requests.splice(0, body.requests.length);
+      logs.splice(0, body.logs.length);
+      warned = false;
+    } catch (e) {
+      if (!warned) { warned = true; process.stderr.write(`server-lens: cannot reach hub ${endpoint} (${e.message}); will retry\n`); }
+    } finally { busy = false; }
+  }
+  const timer = setInterval(flush, interval);
+  timer.unref();
+  setTimeout(flush, 500).unref();
+  return {
+    request(r) { requests.push({ ts: r.now, method: r.method, route: r.route, path: r.path, status: r.status, ms: r.ms, ip: r.ip }); if (requests.length > 20000) requests.shift(); },
+    stop: () => clearInterval(timer),
+  };
+}
+
+function clientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  return (fwd ? String(fwd).split(',')[0].trim() : (req.socket && req.socket.remoteAddress) || '').replace(/^::ffff:/, '');
+}
+
+module.exports = serverLens;
+module.exports.default = serverLens;
+module.exports.serverLens = serverLens;
+module.exports.instrument = instrument;
+module.exports.createHub = createHub;

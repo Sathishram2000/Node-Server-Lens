@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Server Lens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0b0c; --line:rgba(255,255,255,.075); --line2:rgba(255,255,255,.12);
+  --text:#f2f2f4; --muted:#8c8c93; --dim:#5c5c63;
+  --purple:#d37ff6; --purple2:#a957d8; --lime:#c2ec44; --lime2:#8fbd1f;
+  --green:#4fd16b; --greenbg:rgba(70,200,100,.12); --red:#ff5d72; --redbg:rgba(255,80,100,.13);
+  --amber:#f3b545; --amberbg:rgba(243,181,69,.13); --blue:#7fa9ff; --bluebg:rgba(127,169,255,.13);
+  --r:24px;
+  --font:'Inter',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{
+  font-family:var(--font);font-weight:300;color:var(--text);font-size:15px;line-height:1.4;min-height:100vh;
+  background:
+    radial-gradient(1100px 700px at 90% 110%,#262629 0%,transparent 60%),
+    radial-gradient(800px 500px at 30% -10%,#17171a 0%,transparent 60%),
+    var(--bg);
+  background-attachment:fixed;-webkit-font-smoothing:antialiased;
+}
+body::after{content:"";position:fixed;inset:0;background:var(--noise);opacity:.07;pointer-events:none;z-index:100;mix-blend-mode:overlay}
+a{color:inherit;text-decoration:none}
+*{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.14) transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+:focus-visible{outline:2px solid var(--purple);outline-offset:2px;border-radius:8px}
+.muted{color:var(--muted)} .mono{font-family:var(--mono);font-size:.92em}
+
+/* ---------- layout ---------- */
+.app{display:grid;grid-template-columns:288px minmax(0,1fr);min-height:100vh;transition:grid-template-columns .25s}
+.app.collapsed{grid-template-columns:0 minmax(0,1fr)}
+.app.collapsed aside{opacity:0;pointer-events:none}
+aside{position:sticky;top:0;height:100vh;padding:26px 24px 24px;display:flex;flex-direction:column;overflow:hidden auto;transition:opacity .2s}
+main{padding:22px 32px 56px 24px;min-width:0}
+[hidden]{display:none!important}
+.card.grid{display:block}
+.row2.single{grid-template-columns:minmax(0,1fr)}
+.nav>a.active{color:var(--text)}
+.page-logs .logbox{height:calc(100vh - 290px);min-height:380px}
+.scrim{display:none}
+
+.brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:46px}
+.brand .logo{display:flex;align-items:center;gap:12px;font-size:26px;font-weight:400;letter-spacing:-.02em;white-space:nowrap}
+.mark{width:30px;height:30px;flex:none}
+.iconbtn{width:30px;height:30px;border-radius:8px;border:1px solid var(--line2);display:grid;place-items:center;color:var(--muted)}
+.iconbtn:hover{color:var(--text);border-color:rgba(255,255,255,.25)}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav a,.nav .grp{display:flex;align-items:center;gap:14px;padding:12px 2px;color:var(--muted);font-size:17px;border-radius:10px;transition:color .15s}
+.nav a:hover,.nav .grp:hover{color:var(--text)}
+.nav svg{width:22px;height:22px;flex:none}
+.nav .grp{justify-content:space-between;cursor:pointer;width:100%}
+.nav .grp span{display:flex;gap:14px;align-items:center}
+.nav .grp .chev{width:16px;height:16px;transition:transform .2s}
+.nav .grp.closed .chev{transform:rotate(180deg)}
+.sub{position:relative;margin:0 0 4px 12px;padding-left:0;display:flex;flex-direction:column}
+.sub.hidden{display:none}
+.sub::before{content:"";position:absolute;left:0;top:-6px;bottom:22px;border-left:1px solid var(--line2)}
+.sub a{position:relative;padding:12px 0 12px 32px;font-size:16px}
+.sub a::before{content:"";position:absolute;left:0;top:50%;width:22px;border-top:1px solid var(--line2)}
+.sub a.active{color:var(--text)}
+.sub a.active::before{border-color:rgba(255,255,255,.6)}
+.sub a.active::after{content:"";position:absolute;left:-37px;top:20%;bottom:20%;width:3px;border-radius:3px;background:var(--purple);box-shadow:0 0 12px var(--purple)}
+.side-bottom{margin-top:auto;padding-top:24px}
+.side-bottom hr{border:0;border-top:1px solid var(--line2);margin:22px 0 30px}
+.help{text-align:center}
+.help h4{font-weight:300;font-size:26px;letter-spacing:-.01em;margin-bottom:8px}
+.help p{color:var(--muted);font-size:14px;margin-bottom:18px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.06);font-size:15px;transition:background .15s}
+.btn:hover{background:rgba(255,255,255,.11)}
+.btn svg{width:14px;height:14px}
+
+/* ---------- header ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:30px}
+.top h1{font-weight:300;font-size:40px;letter-spacing:-.025em;display:flex;align-items:center;gap:14px}
+#showSide{display:none}
+.app.collapsed #showSide{display:grid}
+.who{display:flex;align-items:center;gap:12px;padding:9px 20px 9px 10px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.025);min-width:0}
+.avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line2);background:rgba(255,255,255,.06);font-size:15px;flex:none}
+.who .host{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+.conn{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+.dot.ok{background:var(--green);box-shadow:0 0 0 0 rgba(79,209,107,.6);animation:pulse 2s infinite}
+.dot.warn{background:var(--amber)} .dot.bad{background:var(--red)}
+@keyframes pulse{70%{box-shadow:0 0 0 7px rgba(79,209,107,0)}100%{box-shadow:0 0 0 0 rgba(79,209,107,0)}}
+
+/* ---------- cards ---------- */
+.card{
+  position:relative;border-radius:var(--r);border:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.012));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 30px 60px -30px rgba(0,0,0,.7);
+}
+.card::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--noise);opacity:.09;mix-blend-mode:overlay;pointer-events:none}
+.card.raised{background:linear-gradient(180deg,#1b1b1e 0%,#2b2b30 100%);border-color:rgba(255,255,255,.09)}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+.card-h h2{font-weight:300;font-size:32px;letter-spacing:-.025em;display:flex;align-items:center;gap:14px;white-space:nowrap}
+.card-h .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pad{padding:30px 36px}
+.grid{display:grid;gap:22px;margin-bottom:22px}
+.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.row2{grid-template-columns:minmax(0,1.68fr) minmax(0,1fr)}
+
+.kpi{padding:22px 28px 24px}
+.kpi .lbl{color:var(--muted);font-size:15px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.kpi .val{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.kpi .num{font-size:30px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;font-size:13px;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
+.badge.up{background:var(--greenbg);color:var(--green)}
+.badge.down{background:var(--redbg);color:var(--red)}
+.badge.warn{background:var(--amberbg);color:var(--amber)}
+.badge.flat{background:rgba(255,255,255,.06);color:var(--muted)}
+
+/* ---------- segmented / inputs ---------- */
+.seg{display:flex;padding:4px;border-radius:999px;border:1px solid var(--line2);background:rgba(0,0,0,.18)}
+.seg button{padding:6px 16px;border-radius:999px;color:var(--muted);font-size:15px;position:relative}
+.seg button+button::before{content:"";position:absolute;left:0;top:30%;bottom:30%;border-left:1px solid var(--line2)}
+.seg button.on{background:rgba(255,255,255,.1);color:var(--text)}
+.seg button.on::before,.seg button.on+button::before{display:none}
+.search{display:flex;align-items:center;gap:10px;padding:10px 18px;border-radius:999px;border:1px solid var(--line2);background:rgba(0,0,0,.12);min-width:220px}
+.search svg{width:18px;height:18px;color:var(--muted);flex:none}
+.search input{background:none;border:0;outline:0;width:100%;font-size:15px}
+.search input::placeholder{color:var(--muted)}
+.pillbtn{display:inline-flex;align-items:center;gap:9px;padding:10px 18px;border-radius:999px;border:1px solid var(--line2);background:rgba(0,0,0,.12);color:var(--muted);font-size:15px;white-space:nowrap}
+.pillbtn:hover{color:var(--text)}
+.pillbtn.on{color:var(--text);background:rgba(255,255,255,.09)}
+.pillbtn svg{width:17px;height:17px}
+.selectwrap{position:relative;display:inline-flex}
+.selectwrap select{appearance:none;padding:10px 40px 10px 44px;border-radius:999px;border:1px solid var(--line2);background:rgba(0,0,0,.12);color:var(--muted);font-size:15px;cursor:pointer;outline:0}
+.selectwrap select:hover{color:var(--text)}
+.selectwrap select option{background:#1b1b1e;color:var(--text)}
+.selectwrap .ic{position:absolute;left:16px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--muted);pointer-events:none}
+.selectwrap .ch{position:absolute;right:16px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--muted);pointer-events:none}
+
+/* ---------- traffic chart ---------- */
+.chart{display:grid;grid-template-columns:44px minmax(0,1fr);margin-top:10px}
+.yaxis{position:relative;height:270px}
+.yaxis span{position:absolute;left:0;transform:translateY(50%);color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums}
+.plot{position:relative;height:270px}
+.plot::before{content:"";position:absolute;left:0;right:0;top:0;border-top:1.5px dotted rgba(255,255,255,.14)}
+.cols{position:absolute;inset:0;display:flex}
+.col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative;cursor:pointer;min-width:0}
+.bar{border-radius:999px;min-height:8px;transition:height .5s cubic-bezier(.2,.8,.2,1),background .2s,box-shadow .2s;
+  background:linear-gradient(180deg,rgba(201,116,238,.78) 0%,rgba(150,76,192,.42) 55%,rgba(120,60,160,0) 100%)}
+.bar.empty{height:8px!important;max-width:22px;background:rgba(201,116,238,.6)}
+.col .xl{position:absolute;bottom:-40px;color:var(--muted);font-size:15px;white-space:nowrap}
+.col.active .xl{color:var(--text)}
+.col.active .bar:not(.empty){position:relative;overflow:hidden;
+  background:
+    radial-gradient(circle,rgba(255,255,255,.85) 0 .7px,transparent 1.3px) 0 0/9px 11px,
+    radial-gradient(circle,rgba(255,255,255,.5) 0 .6px,transparent 1.2px) 4px 6px/13px 9px,
+    linear-gradient(180deg,#f0b6ff 0%,#d57ff5 45%,#b967e6 100%);
+  box-shadow:0 0 34px rgba(214,128,250,.5),inset 0 2px 6px rgba(255,255,255,.35)}
+.col.active .bar.empty{background:var(--purple);box-shadow:0 0 14px rgba(214,128,250,.5)}
+.xspace{height:48px}
+.tip{position:absolute;z-index:3;padding:14px 18px;border-radius:16px;border:1px solid var(--line2);background:rgba(20,20,22,.88);backdrop-filter:blur(10px);box-shadow:0 20px 40px rgba(0,0,0,.5);pointer-events:none;white-space:nowrap;transition:left .2s,top .2s}
+.tip .v{font-size:19px;display:flex;align-items:center;gap:8px}
+.tip .v::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--purple)}
+.tip hr{border:0;border-top:1px solid var(--line);margin:10px 0}
+.tip .d{color:#d4d4d8;font-size:16px}
+.tip .s{color:var(--muted);font-size:13px;margin-top:4px}
+.nub{position:absolute;z-index:2;width:9px;height:9px;background:var(--purple);transform:rotate(45deg);border-radius:2px;pointer-events:none;transition:left .2s,top .2s}
+
+/* ---------- donut ---------- */
+.donut-wrap{position:relative;width:100%;max-width:330px;margin:4px auto 0;aspect-ratio:1}
+.donut-wrap svg{width:100%;height:100%;overflow:visible}
+.donut-wrap circle.seg{transition:stroke-dasharray .6s cubic-bezier(.2,.8,.2,1),stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1)}
+.callout{position:absolute;transform:translate(-50%,-50%);padding:10px 14px;border-radius:12px;border:1px solid var(--line2);background:rgba(18,18,20,.72);backdrop-filter:blur(8px);font-size:14px;line-height:1.25;white-space:nowrap;transition:left .6s,top .6s}
+.callout b{display:block;font-weight:400;font-size:19px}
+.callout span{color:#d0d0d5}
+.callout.lime{background:linear-gradient(135deg,rgba(116,150,24,.75),rgba(66,86,14,.7));border-color:rgba(194,236,68,.3)}
+.legend{display:flex;justify-content:center;gap:22px;flex-wrap:wrap;margin-top:22px;color:#d4d4d8;font-size:15px}
+.legend span{display:flex;align-items:center;gap:9px}
+.legend i{width:15px;height:15px;border-radius:4px;display:inline-block}
+
+/* ---------- server ---------- */
+.srv{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:26px}
+.ips{display:flex;flex-direction:column;gap:10px;margin-bottom:22px}
+.ip{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:16px;border:1px solid var(--line);background:rgba(0,0,0,.16)}
+.ip .if{color:var(--muted);font-size:13px;min-width:60px}
+.ip .addr{font-family:var(--mono);font-size:15px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fam{font-size:12px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted)}
+.copy{color:var(--muted);padding:4px;border-radius:6px}
+.copy:hover{color:var(--text)}
+.copy svg{width:16px;height:16px;display:block}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 18px}
+.fact .k{color:var(--muted);font-size:13px;margin-bottom:4px}
+.fact .v{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-content:start}
+.tile{padding:18px 20px 12px;border-radius:18px;border:1px solid var(--line);background:rgba(0,0,0,.16);overflow:hidden}
+.tile .k{color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:8px}
+.tile .v{font-size:25px;letter-spacing:-.02em;margin:6px 0 6px;font-variant-numeric:tabular-nums}
+.tile .v small{font-size:14px;color:var(--muted);margin-left:4px}
+.spark{width:100%;height:46px;display:block}
+
+/* ---------- logs ---------- */
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:8px 14px;border-radius:999px;border:1px solid var(--line2);color:var(--muted);font-size:14px;display:inline-flex;gap:7px;align-items:center}
+.chip:hover{color:var(--text)}
+.chip.on{background:rgba(255,255,255,.09);color:var(--text)}
+.chip em{font-style:normal;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.logbox{height:440px;overflow:auto;border-radius:18px;border:1px solid var(--line);background:rgba(0,0,0,.28);padding:10px 6px;font-family:var(--mono);font-size:13px;line-height:1.55}
+.lr{display:grid;grid-template-columns:104px 62px minmax(0,1fr);gap:12px;padding:4px 14px;border-radius:8px;align-items:start}
+.lr:hover{background:rgba(255,255,255,.035)}
+.lt{color:var(--dim);font-variant-numeric:tabular-nums}
+.lp{font-size:11px;text-transform:uppercase;letter-spacing:.06em;text-align:center;padding:1px 0;border-radius:6px;margin-top:2px}
+.lm{white-space:pre-wrap;word-break:break-word;color:#dadade}
+.lv-info .lp{color:var(--lime);background:rgba(194,236,68,.1)}
+.lv-warn .lp{color:var(--amber);background:var(--amberbg)} .lv-warn .lm{color:#f5d999}
+.lv-error .lp{color:var(--red);background:var(--redbg)} .lv-error .lm{color:#ffb0ba}
+.lv-debug .lp{color:var(--purple);background:rgba(211,127,246,.12)} .lv-debug .lm{color:#a9a9b0}
+mark{background:rgba(211,127,246,.35);color:#fff;border-radius:3px;padding:0 1px}
+.empty-state{display:grid;place-items:center;height:100%;color:var(--muted);font-family:var(--font);font-size:15px;text-align:center}
+.logfoot{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin-top:12px}
+
+/* ---------- tables ---------- */
+.tablewrap{overflow-x:auto;margin:0 -6px}
+table{width:100%;border-collapse:collapse;font-size:16px;min-width:760px}
+th{font-weight:300;color:var(--muted);font-size:15px;text-align:left;padding:4px 6px 14px;white-space:nowrap}
+td{padding:16px 6px;border-top:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody tr{transition:background .15s}
+tbody tr:hover{background:rgba(255,255,255,.02)}
+td.path{font-family:var(--mono);font-size:14px;max-width:380px;overflow:hidden;text-overflow:ellipsis}
+.m{display:inline-block;min-width:66px;text-align:center;font-size:12px;font-weight:500;letter-spacing:.04em;padding:4px 10px;border-radius:999px;font-family:var(--mono)}
+.m-GET{color:var(--lime);background:rgba(194,236,68,.1)}
+.m-POST{color:var(--purple);background:rgba(211,127,246,.12)}
+.m-PUT,.m-PATCH{color:var(--blue);background:var(--bluebg)}
+.m-DELETE{color:var(--red);background:var(--redbg)}
+.m-other{color:var(--muted);background:rgba(255,255,255,.06)}
+.st{display:inline-block;padding:4px 14px;border-radius:999px;font-size:14px;font-weight:400;border:1px solid transparent}
+.st-2,.st-3{color:var(--green);background:var(--greenbg);border-color:rgba(79,209,107,.15)}
+.st-4{color:var(--amber);background:var(--amberbg);border-color:rgba(243,181,69,.15)}
+.st-5{color:var(--red);background:var(--redbg);border-color:rgba(255,93,114,.15)}
+.share{display:flex;align-items:center;gap:12px}
+.share .track{width:90px;height:6px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}
+.share .fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--purple2),var(--purple))}
+.err{color:var(--red)}
+.slow{color:var(--amber)}
+.tfoot{color:var(--muted);font-size:13px;margin-top:14px}
+
+/* ---------- fleet (hub mode) ---------- */
+.fleet{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.srvcard{position:relative;text-align:left;padding:18px 20px;border-radius:18px;border:1px solid var(--line);background:rgba(0,0,0,.16);transition:border-color .15s,background .15s;display:flex;flex-direction:column;gap:10px;min-width:0}
+.srvcard:hover{border-color:rgba(255,255,255,.2)}
+.srvcard.sel{border-color:rgba(211,127,246,.55);background:rgba(211,127,246,.07);box-shadow:0 0 0 1px rgba(211,127,246,.25),0 0 30px -10px rgba(211,127,246,.5)}
+.srvcard .nm{display:flex;align-items:center;gap:10px;font-size:17px;padding-right:22px}
+.srvcard .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srvcard .hs{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srvcard .st3{display:flex;gap:16px;font-size:13px;color:var(--muted)}
+.srvcard .st3 b{display:block;font-weight:400;font-size:17px;color:var(--text)}
+.kind{font-size:11px;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);flex:none}
+.rm{position:absolute;top:12px;right:12px;color:var(--dim);padding:4px;border-radius:6px;line-height:0}
+.rm:hover{color:var(--red)}
+.srvcard.addnew{align-items:center;justify-content:center;border-style:dashed;color:var(--muted);min-height:130px;font-size:16px;flex-direction:row}
+.srvcard.addnew:hover{color:var(--text)}
+.dot.down,.dot.offline{background:var(--red)} .dot.pending{background:var(--dim)} .dot.degraded{background:var(--amber)}
+dialog{margin:auto;width:min(680px,calc(100% - 32px));max-height:calc(100% - 32px);border-radius:24px;border:1px solid var(--line2);background:linear-gradient(180deg,#1b1b1e,#151517);color:var(--text);padding:30px 32px;box-shadow:0 40px 80px rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(4px)}
+dialog h3{font-weight:300;font-size:28px;letter-spacing:-.02em;margin-bottom:6px}
+dialog .seg{display:inline-flex;margin:18px 0 20px;flex-wrap:wrap}
+dialog pre{font-family:var(--mono);font-size:12.5px;line-height:1.6;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:14px;padding:16px 18px;overflow:auto;color:#dadade;white-space:pre}
+dialog .step{color:var(--muted);font-size:14px;margin:14px 0 8px}
+dialog label.f{display:block;color:var(--muted);font-size:14px;margin:14px 0 6px}
+dialog input.in{width:100%;padding:12px 16px;border-radius:14px;border:1px solid var(--line2);background:rgba(0,0,0,.25);outline:0;font-size:15px}
+dialog input.in:focus{border-color:rgba(211,127,246,.6)}
+.btn.primary{background:linear-gradient(180deg,#e09cff,#b866e6);color:#160a1c;border:0;font-weight:500}
+.dlg-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.formerr{color:var(--red);font-size:14px;margin-top:10px;min-height:1em}
+@media (max-width:1280px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.row2,.srv{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){
+  .app,.app.collapsed{grid-template-columns:minmax(0,1fr)}
+  aside{position:fixed;z-index:60;left:0;top:0;width:288px;background:#0e0e10;border-right:1px solid var(--line);transform:translateX(-100%);transition:transform .25s}
+  .app.drawer aside{transform:none;opacity:1;pointer-events:auto}
+  .app.drawer .scrim{display:block;position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.55)}
+  #showSide{display:grid!important}
+  main{padding:16px}
+  .pad{padding:22px 18px}
+  .top h1{font-size:30px}
+  .card-h h2{font-size:26px}
+  .who .host{max-width:120px}.conn span:last-child{display:none}
+  .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .search{min-width:0;flex:1}
+}
+@media (max-width:560px){.kpis,.tiles{grid-template-columns:minmax(0,1fr)}.who .host{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16m0 0-3-3m3 3 3-3"/><path d="M14 4h6l-6 7h6M14 15h6M14 20h6"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol>
+</svg>
+
+<div class="app" id="app">
+  <div class="scrim" id="scrim"></div>
+  <aside>
+    <div class="brand">
+      <a class="logo" href="#/dashboard">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" fill="none" stroke="#c2ec44" stroke-width="5"/><circle cx="16" cy="16" r="4.5" fill="#f2f2f4"/></svg>
+        <span id="brandName">Server Lens</span>
+      </a>
+      <button class="iconbtn" id="hideSide" aria-label="Collapse sidebar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 8-4 4 4 4M15 8l4 4-4 4"/></svg></button>
+    </div>
+    <nav class="nav">
+      <a href="#/dashboard" data-page="dashboard"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><path d="M12 3a9 9 0 0 0-9 9v5a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-5a9 9 0 0 0-9-9Zm-1 11h2v4h-2z"/></svg>Dashboard</a>
+      <a href="#/servers" data-page="servers" id="navServers" hidden><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><rect x="3" y="3" width="8" height="8" rx="2.5"/><rect x="13" y="3" width="8" height="8" rx="2.5"/><rect x="3" y="13" width="8" height="8" rx="2.5"/><rect x="13" y="13" width="8" height="8" rx="2.5"/></svg>Servers</a>
+      <a href="#/server" data-page="server"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><rect x="3" y="4" width="18" height="7" rx="2.5"/><rect x="3" y="13" width="18" height="7" rx="2.5"/><circle cx="7.5" cy="7.5" r="1.2" fill="#0b0b0c"/><circle cx="7.5" cy="16.5" r="1.2" fill="#0b0b0c"/></svg>Server Info</a>
+      <button class="grp" id="grpToggle" aria-expanded="true"><span><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 16v-5M12 16V8M16 16v-3" stroke="#0b0b0c" stroke-width="2" stroke-linecap="round"/></svg>Analytics</span><svg class="chev" style="transform:rotate(180deg)"><use href="#i-chev"/></svg></button>
+      <div class="sub" id="subNav">
+        <a href="#/dashboard" data-page="dashboard">Overview</a>
+        <a href="#/traffic" data-page="traffic">Traffic</a>
+        <a href="#/status" data-page="status">Status Codes</a>
+      </div>
+      <a href="#/logs" data-page="logs"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3M12 15h5" stroke="#0b0b0c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>Live Logs</a>
+      <a href="#/apis" data-page="apis"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><path d="m3 10.5 9-6 9 6-9 6z"/><path d="m3 14.5 9 6 9-6" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></svg>API Endpoints</a>
+      <a href="#/requests" data-page="requests"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><path d="M21 3 3 10.5l7 2.5 2.5 7z"/></svg>Requests</a>
+    </nav>
+    <div class="side-bottom">
+      <nav class="nav"><a href="https://github.com/Sathishram2000/Server-Lens#readme" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" opacity=".8"><path d="M6 3h9l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 12h8M8 16h5" stroke="#0b0b0c" stroke-width="1.8" stroke-linecap="round"/></svg>Documentation</a></nav>
+      <hr>
+      <div class="help">
+        <h4>Like Server Lens?</h4>
+        <p>It's free and open source. A star helps other developers find it.</p>
+        <a class="btn" href="https://github.com/Sathishram2000/Server-Lens" target="_blank" rel="noopener">Star on GitHub <svg><use href="#i-right"/></svg></a>
+      </div>
+    </div>
+  </aside>
+
+  <main id="top">
+    <header class="top">
+      <h1><button class="iconbtn" id="showSide" aria-label="Show sidebar"><svg width="16" height="16"><use href="#i-right"/></svg></button><span id="pageTitle">Overview</span></h1>
+      <a class="who" href="#/servers" id="who" title="Switch server">
+        <span class="avatar" id="avatar">··</span>
+        <span class="host" id="host">Connecting…</span>
+        <span class="conn"><span class="dot" id="connDot"></span><span id="connTxt">Offline</span></span>
+      </a>
+    </header>
+
+    <section class="card pad grid" id="fleetCard" data-pages="servers">
+      <div class="card-h"><h2>Servers <span class="badge flat" id="fleetCount"></span></h2><button class="pillbtn" id="addBtn">+ Add server</button></div>
+      <div class="fleet" id="fleet"></div>
+    </section>
+
+    <section class="grid kpis" aria-label="Key metrics" data-pages="dashboard traffic">
+      <div class="card kpi"><div class="lbl">Total Requests</div><div class="val"><span class="num" id="kReq">–</span><span id="kReqB"></span></div></div>
+      <div class="card kpi"><div class="lbl">Avg Response</div><div class="val"><span class="num" id="kAvg">–</span><span id="kAvgB"></span></div></div>
+      <div class="card kpi"><div class="lbl">Error Rate <span class="muted" style="font-size:12px">5xx</span></div><div class="val"><span class="num" id="kErr">–</span><span id="kErrB"></span></div></div>
+      <div class="card kpi"><div class="lbl">Uptime</div><div class="val"><span class="num" id="kUp">–</span><span id="kUpB"></span></div></div>
+    </section>
+
+    <section class="grid row2" id="row2" data-pages="dashboard traffic status">
+      <div class="card pad" id="traffic" data-pages="dashboard traffic">
+        <div class="card-h">
+          <h2>Request Traffic <span id="trafficB"></span></h2>
+          <div class="seg" role="tablist" id="rangeSeg">
+            <button data-r="1h">1h</button><button data-r="24h" class="on">24h</button><button data-r="7d">Week</button><button data-r="30d">Month</button><button data-r="1y">Year</button>
+          </div>
+        </div>
+        <div class="chart">
+          <div class="yaxis" id="yaxis"></div>
+          <div class="plot" id="plot"><div class="cols" id="cols"></div><div class="nub" id="nub" hidden></div><div class="tip" id="tip" hidden></div></div>
+        </div>
+        <div class="xspace"></div>
+      </div>
+
+      <div class="card raised pad" id="status" data-pages="dashboard status">
+        <div class="card-h" style="margin-bottom:6px"><h2>Status Codes</h2><a href="#/requests" class="iconbtn" style="border:0" aria-label="See requests"><svg width="18" height="18"><use href="#i-right"/></svg></a></div>
+        <div class="donut-wrap" id="donut"></div>
+        <div class="legend">
+          <span><i style="background:var(--lime)"></i>Success</span>
+          <span><i style="background:var(--purple)"></i>4xx</span>
+          <span><i style="background:#2a2a2f;border:1px solid var(--line2)"></i>5xx</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card pad grid" id="server" data-pages="server">
+      <div class="card-h"><h2>Server <span id="healthB"></span></h2><span class="muted" id="srvSub"></span></div>
+      <div class="srv">
+        <div>
+          <div class="ips" id="ips"></div>
+          <div class="facts" id="facts"></div>
+        </div>
+        <div class="tiles" id="tiles"></div>
+      </div>
+    </section>
+
+    <section class="card pad grid" id="logs" data-pages="logs">
+      <div class="card-h">
+        <h2>Live Logs <span class="badge up" id="logLive"><span class="dot ok" style="width:6px;height:6px"></span>Live</span></h2>
+        <div class="tools">
+          <label class="search"><svg><use href="#i-search"/></svg><input id="logQ" placeholder="Search logs…" autocomplete="off"></label>
+          <div class="chips" id="logChips"></div>
+          <button class="pillbtn" id="logPause">Pause</button>
+          <button class="pillbtn" id="logClear">Clear</button>
+          <button class="pillbtn" id="logDl" aria-label="Download logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></button>
+        </div>
+      </div>
+      <div class="logbox" id="logBox" role="log" aria-live="off"></div>
+      <div class="logfoot"><span id="logCount">0 lines</span><span>Streaming over WebSocket · console.* captured</span></div>
+    </section>
+
+    <section class="card pad grid" id="apis" data-pages="apis">
+      <div class="card-h">
+        <h2>API Endpoints</h2>
+        <div class="tools">
+          <label class="search"><svg><use href="#i-search"/></svg><input id="apiQ" placeholder="Search endpoints" autocomplete="off"></label>
+          <label class="selectwrap"><svg class="ic"><use href="#i-sort"/></svg>
+            <select id="apiSort" aria-label="Sort endpoints">
+              <option value="calls">Most called</option><option value="slow">Slowest (avg)</option><option value="p95">Slowest (p95)</option>
+              <option value="errors">Most errors</option><option value="recent">Recently called</option><option value="name">Name A–Z</option>
+            </select><svg class="ch"><use href="#i-chev"/></svg></label>
+        </div>
+      </div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Calls</th><th>Share</th><th>Avg</th><th>P95</th><th>Max</th><th>Errors</th><th>Last called</th></tr></thead>
+        <tbody id="apiBody"></tbody>
+      </table></div>
+      <div class="tfoot" id="apiFoot"></div>
+    </section>
+
+    <section class="card pad grid" id="requests" data-pages="requests status">
+      <div class="card-h">
+        <h2>Recent Requests</h2>
+        <div class="tools">
+          <label class="search"><svg><use href="#i-search"/></svg><input id="reqQ" placeholder="Search" autocomplete="off"></label>
+          <button class="pillbtn" id="reqErr"><svg><use href="#i-filter"/></svg>Errors only</button>
+        </div>
+      </div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Time</th><th>Method</th><th>Path</th><th>Status</th><th>Duration</th><th>Client IP</th></tr></thead>
+        <tbody id="reqBody"></tbody>
+      </table></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="addDlg">
+  <h3>Connect a server</h3>
+  <p class="muted">Pick how this server should report to the hub.</p>
+  <div class="seg" id="addTabs"><button data-t="node" class="on">Node.js / Express</button><button data-t="next">Next.js</button><button data-t="url">Any URL</button><button data-t="api">Other languages</button></div>
+  <div data-p="node">
+    <div class="step">1 · Install the agent</div><pre>npm install server-lens</pre>
+    <div class="step">2 · Add it before your routes (Express, Fastify, Koa, NestJS or plain http)</div>
+    <pre id="snipNode"></pre>
+  </div>
+  <div data-p="next" hidden>
+    <div class="step">1 · <span class="mono">npm install server-lens</span>, then add <span class="mono">instrumentation.ts</span> at the project root</div>
+    <pre id="snipNext"></pre>
+    <div class="step">2 · Keep it out of the bundle in <span class="mono">next.config.js</span></div>
+    <pre>module.exports = { serverExternalPackages: ['server-lens'] };</pre>
+  </div>
+  <form data-p="url" hidden id="urlForm">
+    <p class="muted">No code needed. The hub checks the URL every 30 seconds and tracks uptime and response time: works for Python, Go, PHP, Java, Rails, static sites, anything with HTTP.</p>
+    <label class="f" for="mName">Name</label><input class="in" id="mName" placeholder="Payments API" maxlength="60">
+    <label class="f" for="mUrl">Health check URL</label><input class="in" id="mUrl" type="url" placeholder="https://api.example.com/health" required>
+    <div class="formerr" id="mErr"></div>
+    <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Start monitoring</button></div>
+  </form>
+  <div data-p="api" hidden>
+    <div class="step">POST batches of requests, logs and stats from any language</div>
+    <pre id="snipApi"></pre>
+  </div>
+  <div class="dlg-foot" id="dlgFoot"><button class="btn" data-close>Done</button></div>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+const CFG = __SL_CONFIG__;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const int = (n) => Math.round(n).toLocaleString('en-US');
+const compact = (n) => n >= 1e6 ? +(n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? +(n / 1e3).toFixed(1) + 'k' : String(+n.toFixed(1));
+const ms = (v) => v >= 1000 ? (v / 1000).toFixed(2) + ' s' : v >= 10 ? Math.round(v) + ' ms' : (v || 0).toFixed(1) + ' ms';
+const bytes = (b) => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? b.toFixed(1) : b) + ' ' + u[i]; };
+const dur = (s) => { s = Math.floor(s); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
+const ago = (ts) => { if (!ts) return '–'; const s = (Date.now() - ts) / 1000; return s < 5 ? 'just now' : s < 60 ? Math.floor(s) + 's ago' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : Math.floor(s / 86400) + 'd ago'; };
+const pad2 = (n) => String(n).padStart(2, '0');
+const hhmm = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+const clock = (ts) => { const d = new Date(ts); return `${hhmm(d)}:${pad2(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}`; };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const change = (a, b) => (b ? ((a - b) / b) * 100 : null);
+const badge = (v, goodUp = true) => {
+  if (v == null || !isFinite(v)) return '';
+  const cls = Math.abs(v) < 0.05 ? 'flat' : (v > 0) === goodUp ? 'up' : 'down';
+  return `<span class="badge ${cls}" title="Last hour vs previous hour">${v >= 0 ? '+' : ''}${v.toFixed(1)}%</span>`;
+};
+
+let snap = null, range = '24h', hoverIdx = null, ws = null;
+const HEALTH = { healthy: ['up', 'Online'], degraded: ['warn', 'Degraded'], down: ['down', 'Down'], offline: ['down', 'Offline'], pending: ['flat', 'Checking…'] };
+const healthBadge = (h) => { const [c, t] = HEALTH[h] || HEALTH.pending; return `<span class="badge ${c}">${t}</span>`; };
+$('brandName').textContent = CFG.title;
+
+/* ---------- header + KPIs ---------- */
+function renderHeader(s) {
+  const h = s.name || s.server.hostname;
+  $('host').textContent = h;
+  $('avatar').textContent = h.replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || 'SL';
+  const t = s.totals, lh = s.lastHour, ph = s.prevHour;
+  $('kReq').textContent = t.requests >= 1e5 ? compact(t.requests) : int(t.requests);
+  $('kReqB').innerHTML = badge(change(lh.count, ph.count));
+  $('kAvg').textContent = ms(t.avgMs);
+  $('kAvgB').innerHTML = badge(change(lh.avgMs, ph.avgMs), false);
+  $('kErr').textContent = (t.requests ? (t.errors / t.requests) * 100 : 0).toFixed(2) + '%';
+  const er = (w) => (w.count ? w.errors / w.count : 0);
+  $('kErrB').innerHTML = badge(er(ph) ? change(er(lh), er(ph)) : null, false);
+  $('kUp').textContent = dur(s.server.uptime);
+  if (s.kind === 'url') {
+    $('kUp').textContent = s.server.uptimePct == null ? '–' : s.server.uptimePct.toFixed(2) + '%';
+    $('kUp').parentElement.previousElementSibling.textContent = 'Availability';
+  } else $('kUp').parentElement.previousElementSibling.textContent = 'Uptime';
+  $('kUpB').innerHTML = healthBadge(s.health);
+  $('trafficB').innerHTML = badge(change(lh.count, ph.count));
+}
+
+/* ---------- traffic chart ---------- */
+function niceMax(v) {
+  if (v <= 5) return 5;
+  const step = v / 5, p = 10 ** Math.floor(Math.log10(step)), f = step / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p * 5;
+}
+function xLabel(ts, i, n) {
+  const d = new Date(ts);
+  if (range === '1y') return MON[d.getMonth()];
+  if (range === '30d') return i % 5 === 4 || i === n - 1 ? `${d.getDate()} ${MON[d.getMonth()]}` : '';
+  if (range === '7d') return DAY[d.getDay()];
+  if (range === '24h') return i % 4 === 0 || i === n - 1 ? hhmm(d) : '';
+  return i % 2 === 0 || i === n - 1 ? hhmm(d) : '';
+}
+function tipDate(ts) {
+  const d = new Date(ts);
+  if (range === '1y') return `${MON[d.getMonth()]} ${d.getFullYear()}`;
+  if (range === '7d' || range === '30d') return `${DAY[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  if (range === '24h') return `${MON[d.getMonth()]} ${d.getDate()}, ${hhmm(d)}`;
+  return `${hhmm(d)} – ${hhmm(new Date(ts + 5 * 60000))}`;
+}
+function renderTraffic() {
+  if (!snap) return;
+  const data = snap.traffic[range];
+  const max = niceMax(Math.max(0, ...data.map((d) => d.count)));
+  $('yaxis').innerHTML = [5, 4, 3, 2, 1].map((i) => `<span style="bottom:${i * 20}%">${compact((max * i) / 5)}</span>`).join('');
+  const w = $('plot').clientWidth / data.length;
+  const bw = Math.round(Math.max(8, Math.min(40, w * 0.42)));
+  $('cols').innerHTML = data.map((d, i) =>
+    `<div class="col" data-i="${i}"><div class="bar${d.count ? '' : ' empty'}" style="width:${d.count ? bw : Math.min(22, bw)}px;height:${d.count ? Math.max(3, (d.count / max) * 100) : 0}%"></div><span class="xl">${xLabel(d.start, i, data.length)}</span></div>`).join('');
+  setActive(hoverIdx);
+}
+function setActive(i) {
+  const data = snap.traffic[range];
+  if (i == null) { // default: busiest bar, latest wins ties
+    let best = data.length - 1;
+    data.forEach((d, k) => { if (d.count >= data[best].count && d.count > 0) best = k; });
+    i = best;
+  }
+  const cols = $('cols').children;
+  [...cols].forEach((c, k) => c.classList.toggle('active', k === i));
+  const col = cols[i], d = data[i], tip = $('tip'), nub = $('nub');
+  if (!col) return;
+  const bar = col.firstElementChild;
+  tip.innerHTML = `<div class="v">${int(d.count)} <span class="muted" style="font-size:14px">req</span></div><hr><div class="d">${tipDate(d.start)}</div><div class="s">avg ${ms(d.avgMs)} · ${int(d.errors)} errors</div>`;
+  tip.hidden = nub.hidden = false;
+  const plot = $('plot'), pw = plot.clientWidth, ph = plot.clientHeight;
+  const cx = col.offsetLeft + col.offsetWidth / 2, bwid = bar.offsetWidth;
+  const barTop = ph - bar.offsetHeight;
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  const right = cx + bwid / 2 + 24 + tw < pw;
+  tip.style.left = (right ? cx + bwid / 2 + 22 : cx - bwid / 2 - 22 - tw) + 'px';
+  tip.style.top = Math.min(ph - th, Math.max(0, barTop + 60)) + 'px';
+  nub.style.left = (right ? cx + bwid / 2 + 3 : cx - bwid / 2 - 12) + 'px';
+  nub.style.top = Math.min(ph - 14, Math.max(4, barTop + bar.offsetHeight * 0.45)) + 'px';
+}
+$('cols').addEventListener('mouseover', (e) => {
+  const c = e.target.closest('.col'); if (!c) return;
+  const i = +c.dataset.i; if (i !== hoverIdx) { hoverIdx = i; setActive(i); }
+});
+$('plot').addEventListener('mouseleave', () => { hoverIdx = null; setActive(null); });
+$('rangeSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  range = b.dataset.r; hoverIdx = null;
+  [...$('rangeSeg').children].forEach((x) => x.classList.toggle('on', x === b));
+  renderTraffic();
+});
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderTraffic, 120); });
+
+/* ---------- status donut ---------- */
+const DONUT_DEFS = `<defs>
+  <radialGradient id="gL" gradientUnits="userSpaceOnUse" cx="200" cy="95" r="190"><stop offset="0" stop-color="#eeff96"/><stop offset=".45" stop-color="#bfe83c"/><stop offset="1" stop-color="#6d9612"/></radialGradient>
+  <radialGradient id="gP" gradientUnits="userSpaceOnUse" cx="110" cy="70" r="150"><stop offset="0" stop-color="#f8b8ff"/><stop offset=".5" stop-color="#d27ef4"/><stop offset="1" stop-color="#8b3bbf"/></radialGradient>
+  <radialGradient id="gD" gradientUnits="userSpaceOnUse" cx="90" cy="190" r="160"><stop offset="0" stop-color="#3a3a40"/><stop offset="1" stop-color="#17171a"/></radialGradient>
+  <radialGradient id="gH" cx=".45" cy=".4" r=".6"><stop offset="0" stop-color="#1f1f22"/><stop offset="1" stop-color="#0d0d0f"/></radialGradient>
+</defs>`;
+function renderDonut(s) {
+  const st = s.status, segs = [
+    { k: 'Success', v: st['2xx'] + st['3xx'], fill: 'url(#gL)', cls: 'lime' },
+    { k: 'Server errors', v: st['5xx'], fill: 'url(#gD)', cls: '' },
+    { k: 'Client errors', v: st['4xx'], fill: 'url(#gP)', cls: '' },
+  ];
+  const tot = segs.reduce((a, x) => a + x.v, 0);
+  const wrap = $('donut');
+  if (!wrap.firstElementChild) {
+    wrap.innerHTML = `<svg viewBox="0 0 300 300" role="img" aria-label="Status code breakdown">${DONUT_DEFS}
+      <circle cx="150" cy="150" r="140" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="1.2" stroke-dasharray="1 6"/>
+      <circle cx="150" cy="150" r="72" fill="none" stroke="rgba(255,255,255,.04)" stroke-width="92"/>
+      ${segs.map((x, i) => `<circle class="seg" data-i="${i}" cx="150" cy="150" r="72" fill="none" stroke="${x.fill}" stroke-width="92" pathLength="100" transform="rotate(-90 150 150)" stroke-dasharray="0 100"/>`).join('')}
+      <circle cx="150" cy="150" r="26" fill="url(#gH)" stroke="rgba(0,0,0,.4)"/>
+    </svg><div id="callouts"></div>`;
+  }
+  let acc = 0, html = ''; const placed = [];
+  segs.forEach((x, i) => {
+    const pct = tot ? (x.v / tot) * 100 : 0;
+    const c = wrap.querySelector(`circle.seg[data-i="${i}"]`);
+    c.setAttribute('stroke-dasharray', `${pct} ${100 - pct}`);
+    c.setAttribute('stroke-dashoffset', String(-acc));
+    if (pct >= 0.5) {
+      const a = ((acc + pct / 2) / 100) * 2 * Math.PI, R = 128;
+      const x0 = 150 + R * Math.sin(a); let y0 = 150 - R * Math.cos(a);
+      while (placed.some(([px, py]) => Math.abs(px - x0) < 95 && Math.abs(py - y0) < 50)) y0 += y0 < 150 ? 52 : -52; // keep small slices' labels apart
+      placed.push([x0, y0]);
+      html += `<div class="callout ${x.cls}" style="left:${(x0 / 3).toFixed(1)}%;top:${(y0 / 3).toFixed(1)}%"><b>${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%</b><span>${x.k}</span></div>`;
+    }
+    acc += pct;
+  });
+  $('callouts').innerHTML = tot ? html : `<div class="callout" style="left:50%;top:50%"><b>0</b><span>No requests yet</span></div>`;
+}
+
+/* ---------- server ---------- */
+function spark(vals, color, id) {
+  if (vals.length < 2) return '<svg class="spark"></svg>';
+  const mx = Math.max(...vals) || 1, mn = Math.min(...vals), span = mx - mn || mx || 1;
+  const pts = vals.map((v, i) => [(i / (vals.length - 1)) * 200, 42 - ((v - mn) / span) * 36]);
+  const line = pts.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' ');
+  return `<svg class="spark" viewBox="0 0 200 46" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".35"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><polygon points="0,46 ${line} 200,46" fill="url(#${id})"/><polyline points="${line}" fill="none" stroke="${color}" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+}
+let ipsKey = '';
+function renderServer(s) {
+  const v = s.server, sm = s.samples, last = sm[sm.length - 1] || {};
+  $('healthB').innerHTML = healthBadge(s.health);
+  $('srvSub').textContent = s.kind === 'url' ? `checked every ${v.interval}s` : s.id === 'local' || s.id === 'hub' ? `${s.clients} viewer${s.clients === 1 ? '' : 's'} connected` : `last report ${ago(s.lastSeen || snapSeen(s))}`;
+  const ipList = s.kind === 'url' ? [{ name: 'url', address: v.url, family: 'HTTP' }] : v.ips.length ? v.ips : [{ name: 'lo', address: '127.0.0.1', family: 'IPv4' }];
+  const key = JSON.stringify(ipList);
+  if (key !== ipsKey) {
+    ipsKey = key;
+    $('ips').innerHTML = ipList.map((ip) =>
+      `<div class="ip"><span class="if">${esc(ip.name)}</span><span class="addr" title="${esc(ip.address)}">${esc(ip.address)}</span><span class="fam">${esc(ip.family)}</span><button class="copy" data-copy="${esc(ip.address)}" aria-label="Copy address"><svg><use href="#i-copy"/></svg></button></div>`).join('');
+  }
+  const facts = s.kind === 'url' ? [
+    ['Host', v.hostname], ['Last status', v.lastStatus], ['Last response', v.lastMs == null ? '–' : ms(v.lastMs)],
+    ['Availability', v.uptimePct == null ? '–' : v.uptimePct.toFixed(2) + '%'], ['Checks', int(v.checks || 0)], ['Interval', v.interval + 's'],
+  ] : [
+    ['Hostname', v.hostname], ['Port', v.port ?? '–'], ['PID', v.pid ?? '–'],
+    ['Runtime', v.runtime || '–'], ['Platform', v.platform ? `${v.platform} (${v.arch})` : '–'], ['Environment', v.env || '–'],
+    ['CPU', v.cpus ? `${v.cpus} × ${v.cpuModel}` : '–'], ['Memory', v.totalMem ? bytes(v.totalMem) : '–'], ['Started', v.startedAt ? new Date(v.startedAt).toLocaleString() : '–'],
+    ['Process uptime', v.uptime != null ? dur(v.uptime) : '–'], ['System uptime', v.osUptime != null ? dur(v.osUptime) : '–'], ['Load avg', (last.load || []).map((n) => n.toFixed(2)).join(' / ') || '–'],
+  ];
+  $('facts').innerHTML = facts.map(([k, val]) => `<div class="fact"><div class="k">${k}</div><div class="v" title="${esc(val)}">${esc(val)}</div></div>`).join('');
+  const memUsed = v.totalMem - (last.freeMem || 0);
+  if (s.kind === 'url') {
+    $('tiles').innerHTML = `<div class="tile" style="grid-column:1/-1"><div class="k"><span>Response time</span><span>last ${sm.length} checks</span></div><div class="v">${v.lastMs == null ? '–' : Math.round(v.lastMs) + '<small>ms</small>'}</div>${spark(sm.map((x) => x.responseMs || 0), '#d37ff6', 'sp5')}</div>`;
+    return;
+  }
+  if (!sm.length || last.cpu == null) { $('tiles').innerHTML = '<div class="tile muted" style="grid-column:1/-1">System stats appear once the agent reports.</div>'; return; }
+  $('tiles').innerHTML = [
+    ['Process CPU', `${(last.cpu || 0).toFixed(1)}<small>%</small>`, `sys ${(last.sysCpu || 0).toFixed(0)}%`, spark(sm.map((x) => x.cpu), '#d37ff6', 'sp1')],
+    ['Memory (RSS)', bytes(last.rss || 0).replace(' ', '<small>') + '</small>', `heap ${bytes(last.heapUsed || 0)}`, spark(sm.map((x) => x.rss), '#c2ec44', 'sp2')],
+    ['Event loop lag', `${(last.lag || 0).toFixed(1)}<small>ms</small>`, last.lag > 100 ? 'high' : 'ok', spark(sm.map((x) => x.lag), '#f3b545', 'sp3')],
+    ['System memory', `${v.totalMem ? ((memUsed / v.totalMem) * 100).toFixed(0) : 0}<small>%</small>`, `${bytes(memUsed)} used`, spark(sm.map((x) => v.totalMem - x.freeMem), '#7fa9ff', 'sp4')],
+  ].map(([k, val, sub, sp]) => `<div class="tile"><div class="k"><span>${k}</span><span>${sub}</span></div><div class="v">${val}</div>${sp}</div>`).join('');
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  navigator.clipboard?.writeText(b.dataset.copy).then(() => { b.style.color = 'var(--green)'; setTimeout(() => (b.style.color = ''), 900); });
+});
+
+/* ---------- API endpoints ---------- */
+const SORT = {
+  calls: (a, b) => b.count - a.count, slow: (a, b) => b.avgMs - a.avgMs, p95: (a, b) => b.p95 - a.p95,
+  errors: (a, b) => b.errors - a.errors || b.count - a.count, recent: (a, b) => b.lastAt - a.lastAt, name: (a, b) => a.route.localeCompare(b.route),
+};
+const methodPill = (m) => `<span class="m ${['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(m) ? 'm-' + m : 'm-other'}">${esc(m)}</span>`;
+const slowCls = (v) => (v >= 1000 ? 'err' : v >= 300 ? 'slow' : '');
+function renderApis() {
+  if (!snap) return;
+  const q = $('apiQ').value.trim().toLowerCase();
+  const all = snap.routes, maxC = Math.max(1, ...all.map((r) => r.count));
+  const rows = all.filter((r) => !q || (r.method + ' ' + r.route).toLowerCase().includes(q)).sort(SORT[$('apiSort').value]);
+  $('apiBody').innerHTML = rows.length ? rows.map((r) => `<tr>
+    <td>${methodPill(r.method)}</td><td class="path" title="${esc(r.route)}">${esc(r.route)}</td><td>${int(r.count)}</td>
+    <td><div class="share"><div class="track"><div class="fill" style="width:${((r.count / maxC) * 100).toFixed(1)}%"></div></div></div></td>
+    <td class="${slowCls(r.avgMs)}">${ms(r.avgMs)}</td><td class="${slowCls(r.p95)}">${ms(r.p95)}</td><td class="muted">${ms(r.max)}</td>
+    <td class="${r.errors ? 'err' : 'muted'}">${int(r.errors)}${r.errors ? ` <span class="muted" style="font-size:13px">(${((r.errors / r.count) * 100).toFixed(1)}%)</span>` : ''}</td>
+    <td class="muted">${ago(r.lastAt)}</td></tr>`).join('')
+    : `<tr><td colspan="9" class="muted" style="text-align:center;padding:40px">${all.length ? 'No endpoints match your search' : 'No requests recorded yet'}</td></tr>`;
+  $('apiFoot').textContent = `${rows.length} of ${all.length} endpoints · errors = 4xx + 5xx responses`;
+}
+$('apiQ').addEventListener('input', renderApis);
+$('apiSort').addEventListener('change', renderApis);
+
+/* ---------- recent requests ---------- */
+let errOnly = false;
+function renderRecent() {
+  if (!snap) return;
+  const q = $('reqQ').value.trim().toLowerCase();
+  const rows = snap.recent.filter((r) => (!errOnly || r.status >= 400) && (!q || `${r.method} ${r.path} ${r.status} ${r.ip}`.toLowerCase().includes(q))).slice(0, 30);
+  $('reqBody').innerHTML = rows.length ? rows.map((r) => `<tr>
+    <td class="muted">${clock(r.ts).slice(0, 8)}</td><td>${methodPill(r.method)}</td><td class="path" title="${esc(r.path)}">${esc(r.path)}</td>
+    <td><span class="st st-${String(r.status)[0]}">${r.status}</span></td><td class="${slowCls(r.ms)}">${ms(r.ms)}</td><td class="mono muted">${esc(r.ip)}</td></tr>`).join('')
+    : `<tr><td colspan="6" class="muted" style="text-align:center;padding:40px">${snap.recent.length ? 'Nothing matches' : 'Waiting for requests…'}</td></tr>`;
+}
+$('reqQ').addEventListener('input', renderRecent);
+$('reqErr').addEventListener('click', () => { errOnly = !errOnly; $('reqErr').classList.toggle('on', errOnly); renderRecent(); });
+
+/* ---------- live logs ---------- */
+let logs = [], level = 'all', paused = false, pending = 0;
+const box = $('logBox');
+const LV = ['all', 'info', 'warn', 'error', 'debug'];
+const logQ = () => $('logQ').value.trim();
+const match = (l) => (level === 'all' || l.level === level) && (!logQ() || l.msg.toLowerCase().includes(logQ().toLowerCase()));
+function hl(t, q) {
+  if (!q) return esc(t);
+  const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+  return t.split(re).map((p, i) => (i % 2 ? `<mark>${esc(p)}</mark>` : esc(p))).join('');
+}
+const row = (l) => `<div class="lr lv-${l.level}"><span class="lt">${clock(l.ts)}</span><span class="lp">${l.level}</span><span class="lm">${hl(l.msg, logQ())}</span></div>`;
+function renderChips() {
+  const c = { all: logs.length }; logs.forEach((l) => (c[l.level] = (c[l.level] || 0) + 1));
+  $('logChips').innerHTML = LV.map((k) => `<button class="chip${k === level ? ' on' : ''}" data-l="${k}">${k[0].toUpperCase() + k.slice(1)} <em>${c[k] || 0}</em></button>`).join('');
+}
+function renderLogs() {
+  const rows = logs.filter(match);
+  box.innerHTML = rows.length ? rows.map(row).join('') : `<div class="empty-state">${logs.length ? 'No log lines match' : (snap && snap.kind === 'url' ? 'Check results (failures and recoveries) show up here.' : 'Waiting for logs…<br><span style="font-size:13px">Anything your app writes with console.log / warn / error shows up here.</span>')}</div>`;
+  box.scrollTop = box.scrollHeight;
+  $('logCount').textContent = `${rows.length} of ${logs.length} lines`;
+  renderChips();
+}
+let chipT;
+function addLog(l) {
+  logs.push(l); if (logs.length > 1000) logs.shift();
+  clearTimeout(chipT); chipT = setTimeout(renderChips, 250);
+  if (paused) { pending++; $('logPause').textContent = `Resume (${pending})`; return; }
+  if (!match(l)) return;
+  const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  box.querySelector('.empty-state')?.remove();
+  box.insertAdjacentHTML('beforeend', row(l));
+  if (box.children.length > 1000) box.firstElementChild.remove();
+  if (stick) box.scrollTop = box.scrollHeight;
+  $('logCount').textContent = `${box.children.length} of ${logs.length} lines`;
+}
+$('logChips').addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (b) { level = b.dataset.l; renderLogs(); } });
+let qT; $('logQ').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(renderLogs, 120); });
+$('logPause').addEventListener('click', () => {
+  paused = !paused; pending = 0;
+  $('logPause').textContent = paused ? 'Resume' : 'Pause';
+  $('logPause').classList.toggle('on', paused);
+  $('logLive').className = 'badge ' + (paused ? 'warn' : 'up');
+  $('logLive').lastChild.textContent = paused ? 'Paused' : 'Live';
+  if (!paused) renderLogs();
+});
+$('logClear').addEventListener('click', () => { logs = []; renderLogs(); });
+$('logDl').addEventListener('click', () => {
+  const txt = logs.filter(match).map((l) => `${new Date(l.ts).toISOString()} [${l.level.toUpperCase()}] ${l.msg}`).join('\n');
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([txt], { type: 'text/plain' })), download: `server-lens-logs-${Date.now()}.txt` });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+/* ---------- sidebar ---------- */
+const mobile = () => matchMedia('(max-width:900px)').matches;
+$('hideSide').addEventListener('click', () => (mobile() ? $('app').classList.remove('drawer') : $('app').classList.add('collapsed')));
+$('showSide').addEventListener('click', () => mobile() ? $('app').classList.add('drawer') : $('app').classList.remove('collapsed'));
+$('scrim').addEventListener('click', () => $('app').classList.remove('drawer'));
+$('grpToggle').addEventListener('click', () => {
+  const sub = $('subNav'), open = sub.classList.toggle('hidden');
+  $('grpToggle').querySelector('.chev').style.transform = open ? '' : 'rotate(180deg)';
+  $('grpToggle').setAttribute('aria-expanded', String(!open));
+});
+/* ---------- pages (hash router) ---------- */
+const PAGES = { dashboard: 'Overview', servers: 'Servers', server: 'Server Info', traffic: 'Traffic', status: 'Status Codes', logs: 'Live Logs', apis: 'API Endpoints', requests: 'Requests' };
+let page = 'dashboard';
+function route() {
+  let p = location.hash.replace(/^#\/?/, '') || (CFG.hub ? 'servers' : 'dashboard');
+  if (!PAGES[p] || (p === 'servers' && !CFG.hub)) p = 'dashboard';
+  page = p;
+  document.querySelectorAll('[data-pages]').forEach((el) => (el.hidden = !el.dataset.pages.split(' ').includes(p)));
+  $('row2').classList.toggle('single', p !== 'dashboard');
+  $('pageTitle').textContent = PAGES[p];
+  document.title = `${PAGES[p]} · ${CFG.title}`;
+  document.body.className = 'page-' + p;
+  document.querySelectorAll('[data-page]').forEach((a) => a.classList.toggle('active', a.dataset.page === p));
+  $('app').classList.remove('drawer');
+  scrollTo(0, 0);
+  renderTraffic();
+  if (p === 'logs') box.scrollTop = box.scrollHeight;
+}
+addEventListener('hashchange', route);
+$('navServers').hidden = !CFG.hub;
+if (!CFG.hub) $('who').removeAttribute('href');
+
+/* ---------- data flow ---------- */
+const snapSeen = (s) => (s.servers || []).find((x) => x.id === s.id)?.lastSeen;
+function renderFleet(s) {
+  if (!CFG.hub || !s.servers) return;
+  $('fleetCount').textContent = s.servers.length;
+  $('fleet').innerHTML = s.servers.map((x) => `<div class="srvcard${x.id === s.id ? ' sel' : ''}" role="button" tabindex="0" data-sid="${esc(x.id)}">
+      ${x.id !== 'hub' ? `<button class="rm" data-rm="${esc(x.id)}" aria-label="Remove ${esc(x.name)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : ''}
+      <div class="nm"><span class="dot ${x.health === 'healthy' ? 'ok' : esc(x.health)}"></span><span>${esc(x.name)}</span><em class="kind">${x.kind === 'url' ? 'URL' : x.id === 'hub' ? 'Hub' : 'Agent'}</em></div>
+      <div class="hs">${esc(x.url || x.host || '')}</div>
+      <div class="st3"><div><b>${compact(x.count)}</b>req / 1h</div><div><b>${x.count ? ms(x.avgMs) : '–'}</b>avg</div><div><b class="${x.errors ? 'err' : ''}">${x.count ? ((x.errors / x.count) * 100).toFixed(1) + '%' : '–'}</b>errors</div></div>
+    </div>`).join('') + `<button class="srvcard addnew" data-add>+ Add server</button>`;
+}
+function select(id) {
+  if (!ws || ws.readyState !== 1) return;
+  if (snap && snap.id === id) { location.hash = '#/dashboard'; return; }
+  try { localStorage.setItem('sl-server', id); } catch {}
+  ws.send(JSON.stringify({ type: 'subscribe', id }));
+  location.hash = '#/dashboard';
+}
+$('fleet').addEventListener('click', async (e) => {
+  const rm = e.target.closest('[data-rm]');
+  if (rm) {
+    e.stopPropagation();
+    if (!confirm('Remove this server from the hub? Its stored history is deleted.')) return;
+    await fetch(`${CFG.base}/api/servers/${encodeURIComponent(rm.dataset.rm)}`, { method: 'DELETE' });
+    if (snap && snap.id === rm.dataset.rm) ws.send(JSON.stringify({ type: 'subscribe', id: 'hub' }));
+    return;
+  }
+  if (e.target.closest('[data-add]')) return openAdd();
+  const c = e.target.closest('[data-sid]'); if (c) select(c.dataset.sid);
+});
+$('fleet').addEventListener('keydown', (e) => { const c = e.target.closest('[data-sid]'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(c.dataset.sid); } });
+
+/* ---------- connect dialog ---------- */
+const hubUrl = location.origin + CFG.base;
+$('snipNode').textContent = `const serverLens = require('server-lens');
+
+app.use(serverLens({
+  name: 'orders-api',
+  hub: { url: '${hubUrl}', key: process.env.SERVER_LENS_KEY },
+}));`;
+$('snipNext').textContent = `export async function register() {
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { instrument } = await import('server-lens');
+    instrument({
+      name: 'web',
+      hub: { url: '${hubUrl}', key: process.env.SERVER_LENS_KEY },
+    });
+  }
+}`;
+$('snipApi').textContent = `curl -X POST ${hubUrl}/api/ingest \\
+  -H "Authorization: Bearer $SERVER_LENS_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "id": "billing-go-1",
+    "name": "Billing (Go)",
+    "info": { "hostname": "billing-1", "runtime": "Go 1.23" },
+    "sample": { "cpu": 12.5, "rss": 73400320, "lag": 0 },
+    "requests": [{ "ts": 1733040000000, "method": "GET", "route": "/invoices/:id", "status": 200, "ms": 18 }],
+    "logs": [{ "ts": 1733040000000, "level": "info", "msg": "invoice sent" }]
+  }'`;
+function openAdd() { $('addDlg').showModal(); }
+$('addBtn').addEventListener('click', openAdd);
+$('addTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  [...$('addTabs').children].forEach((x) => x.classList.toggle('on', x === b));
+  $('addDlg').querySelectorAll('[data-p]').forEach((p) => (p.hidden = p.dataset.p !== b.dataset.t));
+  $('dlgFoot').hidden = b.dataset.t === 'url';
+});
+$('addDlg').addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target === $('addDlg')) $('addDlg').close(); });
+$('urlForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('mErr').textContent = '';
+  const r = await fetch(`${CFG.base}/api/monitors`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: $('mName').value, url: $('mUrl').value }) });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) { $('mErr').textContent = out.error || 'Could not add monitor'; return; }
+  $('addDlg').close(); $('urlForm').reset();
+  setTimeout(() => select(out.id), 300);
+});
+
+function apply(s) {
+  if (snap && snap.id !== s.id) { ipsKey = ''; hoverIdx = null; }
+  snap = s;
+  renderFleet(s);
+  renderHeader(s); renderTraffic(); renderDonut(s); renderServer(s); renderApis(); renderRecent();
+}
+function setConn(on, txt) {
+  $('connDot').className = 'dot ' + (on ? 'ok' : 'bad');
+  $('connTxt').textContent = txt || (on ? 'Live' : 'Offline');
+}
+let retry = 0;
+function connect() {
+  let want = ''; try { want = localStorage.getItem('sl-server') || ''; } catch {}
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${CFG.ws}?token=${encodeURIComponent(CFG.token)}${CFG.hub && want ? '&server=' + encodeURIComponent(want) : ''}`);
+  ws.onopen = () => { retry = 0; setConn(true); };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'init') { logs = m.data.logs.slice(-1000); renderLogs(); apply(m.data.snapshot); }
+    else if (m.type === 'snapshot') apply(m.data);
+    else if (m.type === 'log') addLog(m.data);
+  };
+  ws.onclose = () => {
+    setConn(false, 'Reconnecting…');
+    retry++;
+    // server restarted → our token is stale; reload once the server answers again
+    if (retry > 2) fetch(API, { cache: 'no-store' }).then((r) => { if (r.ok) location.reload(); }).catch(() => {});
+    setTimeout(connect, Math.min(10000, 500 * 2 ** retry));
+  };
+}
+renderLogs();
+route();
+const API = `${CFG.base}/api/snapshot`;
+fetch(API, { cache: 'no-store' }).then((r) => r.json()).then((s) => { if (!snap) apply(s); }).catch(() => {});
+connect();
+})();
+</script>
+</body>
+</html>

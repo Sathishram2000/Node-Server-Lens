@@ -1,0 +1,7 @@
+node_modules
+.git
+.claude
+example
+test
+*.json.tmp
+server-lens-data.json

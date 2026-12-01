@@ -1,0 +1,80 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const http = require('http');
+const { Metrics, normalizePath, hourKey, HOUR } = require('../src/metrics');
+const { createHub } = require('../src/hub');
+const serverLens = require('..');
+
+test('normalizePath collapses ids', () => {
+  assert.strictEqual(normalizePath('/users/42/orders/550e8400-e29b-41d4-a716-446655440000?x=1'), '/users/:id/orders/:id');
+  assert.strictEqual(normalizePath(''), '/');
+});
+
+test('metrics: routes, status, traffic ranges, persistence', () => {
+  const m = new Metrics({ sample: false });
+  const now = Date.now();
+  m.record({ method: 'GET', route: '/a', status: 200, ms: 10, now });
+  m.record({ method: 'GET', route: '/a', status: 500, ms: 30, now });
+  m.record({ method: 'POST', route: '/b', status: 404, ms: 5, now: now - 40 * 24 * HOUR });
+  const s = m.snapshot();
+  assert.strictEqual(s.totals.requests, 3);
+  assert.deepStrictEqual(s.status, { '2xx': 1, '3xx': 0, '4xx': 1, '5xx': 1 });
+  const a = s.routes.find((r) => r.route === '/a');
+  assert.strictEqual(a.count, 2); assert.strictEqual(a.errors, 1); assert.strictEqual(a.avgMs, 20);
+  for (const [range, bars] of [['1h', 12], ['24h', 24], ['7d', 7], ['30d', 30], ['1y', 12]]) assert.strictEqual(s.traffic[range].length, bars, range);
+  assert.strictEqual(s.traffic['24h'].reduce((x, b) => x + b.count, 0), 2);
+  assert.strictEqual(s.traffic['30d'].reduce((x, b) => x + b.count, 0), 2); // 40-day-old request excluded
+  assert.strictEqual(s.traffic['1y'].reduce((x, b) => x + b.count, 0), 3);
+  const copy = new Metrics({ sample: false }).load(JSON.parse(JSON.stringify(m.toJSON())));
+  assert.strictEqual(copy.snapshot().traffic['1y'].reduce((x, b) => x + b.count, 0), 3);
+  assert.ok(copy.hours.has(hourKey(now)));
+  m.stop(); copy.stop();
+});
+
+test('metrics: route cardinality is capped', () => {
+  const m = new Metrics({ sample: false, maxRoutes: 3 });
+  for (let i = 0; i < 10; i++) m.record({ method: 'GET', route: `/r${i}`, status: 200, ms: 1 });
+  assert.strictEqual(m.routes.size, 4); // 3 + "GET *"
+  m.stop();
+});
+
+test('hub ingest validates input and records remote data', () => {
+  const hub = createHub({ key: 'k', dataFile: false, handleSignals: false, captureConsole: false });
+  assert.strictEqual(hub.ingest({ id: '../bad' })[0], 400);
+  assert.strictEqual(hub.ingest({ id: 'hub' })[0], 409);
+  const [code] = hub.ingest({ id: 'api-1', name: 'API', info: { hostname: 'h', evil: 'x' }, requests: [{ method: 'get', path: '/u/7', status: 201, ms: 12 }, { route: '/x', status: 'nope', ms: -5 }], logs: [{ level: 'warn', msg: 'hi' }] });
+  assert.strictEqual(code, 200);
+  const src = hub.sources.get('api-1');
+  assert.strictEqual(src.metrics.total, 2);
+  assert.ok(src.metrics.routes.has('GET /u/:id'));
+  assert.strictEqual(src.data.evil, undefined);
+  assert.strictEqual(src.logs.entries[0].level, 'warn');
+  assert.strictEqual(src.health(), 'healthy');
+  hub.close();
+});
+
+test('dashboard auth blocks without credentials', async () => {
+  const lens = serverLens({ captureConsole: false, auth: { username: 'a', password: 'b' } });
+  const server = http.createServer((req, res) => lens(req, res, () => res.end('app')));
+  await new Promise((r) => server.listen(0, r));
+  const url = `http://127.0.0.1:${server.address().port}/server-lens/api/snapshot`;
+  assert.strictEqual((await fetch(url)).status, 401);
+  assert.strictEqual((await fetch(url, { headers: { authorization: 'Basic ' + Buffer.from('a:b').toString('base64') } })).status, 200);
+  server.close(); server.closeAllConnections(); lens.close();
+});
+
+// last: instrument() patches http.Server for the whole process
+test('instrument() captures requests on a plain http server and serves the dashboard', async () => {
+  const lens = serverLens.instrument({ captureConsole: false });
+  const server = http.createServer((req, res) => { res.writeHead(req.url === '/boom' ? 500 : 200); res.end('ok'); });
+  await new Promise((r) => server.listen(0, r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  await fetch(`${base}/items/12`); await fetch(`${base}/boom`); await fetch(`${base}/_next/static/x.js`);
+  const dash = await fetch(`${base}/server-lens`);
+  assert.strictEqual(dash.status, 200);
+  assert.match(await dash.text(), /Server Lens/);
+  const snap = await (await fetch(`${base}/server-lens/api/snapshot`)).json();
+  assert.strictEqual(snap.totals.requests, 2);
+  assert.ok(snap.routes.some((r) => r.route === '/items/:id'));
+  server.close(); server.closeAllConnections(); lens.close();
+});
