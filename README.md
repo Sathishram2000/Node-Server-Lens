@@ -52,14 +52,14 @@ app.use(serverLens());
 
 That's it. Using Next.js, Fastify or Koa instead? See [Connect your servers](#-connect-your-servers).
 
-> **Try it without your own project:** `git clone https://github.com/Sathishram2000/Server-Lens.git && cd Server-Lens && npm install && npm run demo`, then open http://localhost:4000. The demo runs a hub, two sample APIs and an uptime check, with a year of sample history.
+> **Try it without your own project:** `git clone https://github.com/Sathishram2000/Node-Server-Lens.git && cd Node-Server-Lens && npm install && npm run demo`, then open http://localhost:4000. The demo runs a hub, two sample APIs and an uptime check, with a year of sample history.
 
 ## 🤖 Set up with an AI coding agent
 
 Using Claude Code, Cursor, Copilot, Windsurf or another coding agent? Copy this prompt into it from your project folder. It detects your framework, installs the package and wires everything up.
 
 ```text
-Add Server Lens monitoring (npm package "node-server-lens", docs: https://github.com/Sathishram2000/Server-Lens) to this project.
+Add Server Lens monitoring (npm package "node-server-lens", docs: https://github.com/Sathishram2000/Node-Server-Lens) to this project.
 
 1. Detect the backend framework and language from the project files.
 2. If it runs on Node.js, install "node-server-lens" with the package manager that matches the lockfile (npm, pnpm, yarn or bun).
@@ -306,7 +306,7 @@ Click **+ Add server** in the dashboard at any time for copy-paste snippets with
 <summary><b>Docker</b></summary>
 
 ```bash
-git clone https://github.com/Sathishram2000/Server-Lens.git && cd Server-Lens
+git clone https://github.com/Sathishram2000/Node-Server-Lens.git && cd Node-Server-Lens
 docker build -t server-lens .
 docker run -d --name server-lens -p 4000:4000 \
   -e SERVER_LENS_KEY=your-long-random-key \
@@ -337,7 +337,7 @@ volumes:
 <summary><b>VPS with PM2 + Nginx (HTTPS)</b></summary>
 
 ```bash
-git clone https://github.com/Sathishram2000/Server-Lens.git && cd Server-Lens
+git clone https://github.com/Sathishram2000/Node-Server-Lens.git && cd Node-Server-Lens
 npm ci --omit=dev
 npm install -g pm2
 SERVER_LENS_KEY=... SERVER_LENS_USER=admin SERVER_LENS_PASS=... \

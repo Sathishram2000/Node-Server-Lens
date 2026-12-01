@@ -37,7 +37,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Sathishram2000/Server-Lens.git"
+    "url": "git+https://github.com/Sathishram2000/Node-Server-Lens.git"
   },
   "license": "MIT",
   "engines": {
@@ -47,8 +47,8 @@
     "ws": "^8.18.0"
   },
   "author": "Sathish Ramasamy",
-  "homepage": "https://github.com/Sathishram2000/Server-Lens#readme",
+  "homepage": "https://github.com/Sathishram2000/Node-Server-Lens#readme",
   "bugs": {
-    "url": "https://github.com/Sathishram2000/Server-Lens/issues"
+    "url": "https://github.com/Sathishram2000/Node-Server-Lens/issues"
   }
 }
