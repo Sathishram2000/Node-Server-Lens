@@ -1,138 +1,150 @@
-# Server Lens
+<p align="center">
+  <img src="docs/images/banner.svg" alt="Server Lens: real-time monitoring for all your servers" width="100%">
+</p>
 
-**Self-hosted, real-time monitoring for all your servers, with a dark, grain-textured dashboard.**
+<p align="center">
+  <a href="https://www.npmjs.com/package/node-server-lens"><img src="https://img.shields.io/npm/v/node-server-lens?color=c2ec44&labelColor=1b1b1e&label=npm" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/node-server-lens"><img src="https://img.shields.io/npm/dm/node-server-lens?color=d37ff6&labelColor=1b1b1e" alt="npm downloads"></a>
+  <img src="https://img.shields.io/node/v/node-server-lens?color=4fd16b&labelColor=1b1b1e" alt="node version">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8c8c93?labelColor=1b1b1e" alt="MIT license"></a>
+</p>
 
-Add one line to your backend and get a live dashboard with server status and IPs, streaming logs, request traffic with week / month / year history, per-endpoint API stats and uptime checks. Run the **hub** anywhere (VPS, Docker, Render, Railway, Fly.io…) to watch many servers from one place: Express, Next.js, Fastify, NestJS, any Node server, or any other language over HTTP.
-
-- No database. No build step. One dependency (`ws`).
-- MIT licensed.
-
----
-
-## Contents
-
-- [Features](#features)
-- [How it works](#how-it-works)
-- [Quick start (try the demo)](#quick-start-try-the-demo)
-- [Option A: embedded dashboard (one server)](#option-a-embedded-dashboard-one-server)
-- [Option B: the hub (many servers)](#option-b-the-hub-many-servers)
-- [Connecting servers](#connecting-servers)
-  - [Express / Connect / plain `http`](#express--connect--plain-http)
-  - [Next.js](#nextjs)
-  - [Fastify, Koa, NestJS, Hapi (any Node server)](#fastify-koa-nestjs-hapi-any-node-server)
-  - [Any URL, no code (uptime checks)](#any-url-no-code-uptime-checks)
-  - [Python, Go, PHP, Java, Ruby… (HTTP ingest API)](#python-go-php-java-ruby-http-ingest-api)
-  - [Custom loggers (pino, winston)](#custom-loggers-pino-winston)
-- [Hosting the hub](#hosting-the-hub)
-  - [Docker](#docker)
-  - [VPS with PM2 + Nginx (HTTPS)](#vps-with-pm2--nginx-https)
-  - [Render / Railway / Fly.io](#render--railway--flyio)
-- [Configuration reference](#configuration-reference)
-- [HTTP API](#http-api)
-- [Security](#security)
-- [Limitations](#limitations)
-- [Development](#development)
-- [License](#license)
+<p align="center">
+  <b><a href="#-quick-start">Quick start</a></b> ·
+  <b><a href="#-set-up-with-an-ai-coding-agent">AI agent setup</a></b> ·
+  <b><a href="#-connect-your-servers">Connect servers</a></b> ·
+  <b><a href="#-host-the-hub">Hosting</a></b> ·
+  <b><a href="#-reference">Reference</a></b>
+</p>
 
 ---
 
-## Features
+**Server Lens** gives any backend a live monitoring dashboard: server status and IPs, streaming logs, request traffic with week / month / year history, per-endpoint API stats and uptime checks.
 
-| Page | What you get |
-| --- | --- |
-| **Servers** (hub) | Every connected server in one grid: status (online / degraded / offline / down), requests in the last hour, average latency, error rate. Add or remove servers from the UI. |
-| **Overview** | KPI cards (total requests, average response, 5xx error rate, uptime) with hour-over-hour change, the traffic chart and the status-code breakdown. |
-| **Server Info** | Hostname, IPv4/IPv6 addresses (one-click copy), port, PID, runtime, OS, CPU, memory, environment, process and system uptime, load average. Live sparklines for process CPU, RSS memory, event-loop lag and system memory. |
-| **Traffic** | Request volume chart with **1h · 24h · Week · Month · Year** filters. Hover any bar for count, average latency and errors. History is persisted by the hub. |
-| **Status Codes** | Share of 2xx/3xx vs 4xx vs 5xx responses, plus recent requests. |
-| **Live Logs** | Everything your app writes with `console.log/info/warn/error/debug`, streamed over WebSocket. Search with highlighting, level filters with counts, pause/resume, clear and download. |
-| **API Endpoints** | Every route with calls, share of traffic, avg / p95 / max latency, errors and last call. Sorted by **most called** by default; also slowest (avg or p95), most errors, recently called, A–Z. IDs are grouped (`/users/42` → `/users/:id`). |
-| **Requests** | The latest requests with method, path, status, duration and client IP. Search and "errors only" filter. |
+Use it two ways:
 
-Also: health endpoint for load balancers, optional basic auth, URL uptime monitors with down/recovery log lines, auto-reconnect, mobile layout.
+| | **Embedded** | **Hub** |
+| --- | --- | --- |
+| What | A dashboard inside your app at `/server-lens` | One dashboard for many servers, hosted anywhere |
+| Setup | `app.use(serverLens())` | `npx node-server-lens` + point servers at it |
+| History | Since the app started | Up to ~13 months, saved to disk |
+| Best for | One app, local dev, quick checks | Teams, production, many services |
 
-## How it works
+No database, no build step, one dependency (`ws`). Works with **Express, Next.js, Fastify, Koa, NestJS, Hapi, plain Node**, and **any other language** over HTTP.
 
-```
- ┌──────────────┐   POST /api/ingest (every 5s)   ┌──────────────────────┐
- │ Express app  │ ───────────────────────────────▶│                      │
- │ + agent      │                                 │   Server Lens hub    │◀── you (browser, WebSocket)
- ├──────────────┤                                 │   stores history in  │
- │ Next.js app  │ ───────────────────────────────▶│   a JSON file        │
- │ + instrument │                                 │                      │
- ├──────────────┤                                 │                      │
- │ Go / Python  │ ── same JSON over HTTP ────────▶│                      │
- └──────────────┘                                 └──────────┬───────────┘
-                                                             │ GET every 30s
-                                                   ┌─────────▼─────────┐
-                                                   │ any URL (uptime)  │
-                                                   └───────────────────┘
-```
+## ⚡ Quick start
 
-- **Agent**: the npm package inside your Node app. It times every request, captures console output and samples CPU / memory / event-loop lag. It can serve its own dashboard at `/server-lens`, report to a hub, or both.
-- **Hub**: a small standalone server that receives data from many agents, polls URLs, keeps up to ~13 months of hourly history on disk and serves the multi-server dashboard.
-
-## Quick start (try the demo)
-
-```bash
-git clone https://github.com/Sathishram2000/Server-Lens.git
-cd Server-Lens
-npm install
-npm run demo
-```
-
-Open http://localhost:4000. The demo starts a hub, two fake API servers that report to it, and a URL monitor, with a year of generated history so every chart has data. Each demo API also has its own embedded dashboard at http://localhost:3001/server-lens and http://localhost:3002/server-lens.
-
-## Option A: embedded dashboard (one server)
+**1. Install**
 
 ```bash
 npm install node-server-lens
 ```
 
+**2. Add one line before your routes**
+
 ```js
-const express = require('express');
 const serverLens = require('node-server-lens');
 
-const app = express();
-app.use(serverLens()); // add before your routes
-
-app.get('/api/users', (req, res) => res.json([]));
-app.listen(3000);
+app.use(serverLens());
 ```
 
-Open http://localhost:3000/server-lens. That's it: the WebSocket attaches itself to your HTTP server on the first request.
+**3. Open** `http://localhost:3000/server-lens` (use your app's port).
 
-> In production, always protect it: `serverLens({ auth: { username: 'admin', password: process.env.LENS_PASSWORD } })`.
+That's it. Using Next.js, Fastify or Koa instead? See [Connect your servers](#-connect-your-servers).
 
-## Option B: the hub (many servers)
+> **Try it without your own project:** `git clone https://github.com/Sathishram2000/Server-Lens.git && cd Server-Lens && npm install && npm run demo`, then open http://localhost:4000. The demo runs a hub, two sample APIs and an uptime check, with a year of sample history.
 
-Start a hub (needs Node 18+):
+## 🤖 Set up with an AI coding agent
 
-```bash
-npx node-server-lens --port 4000 --key "$(openssl rand -hex 24)" --user admin --pass 'change-me'
+Using Claude Code, Cursor, Copilot, Windsurf or another coding agent? Copy this prompt into it from your project folder. It detects your framework, installs the package and wires everything up.
+
+```text
+Add Server Lens monitoring (npm package "node-server-lens", docs: https://github.com/Sathishram2000/Server-Lens) to this project.
+
+1. Detect the backend framework and language from the project files.
+2. If it runs on Node.js, install "node-server-lens" with the package manager that matches the lockfile (npm, pnpm, yarn or bun).
+3. Wire it up, matching the project's module style (ESM import or CommonJS require) and TypeScript if used:
+   - Express, Connect, or NestJS on the Express adapter: in the file that creates the app, add
+     app.use(serverLens({ ...options })) BEFORE any routes.
+   - Next.js: create instrumentation.ts (in src/ if the project uses src/, otherwise the project root) with
+     export async function register() {
+       if (process.env.NEXT_RUNTIME === 'nodejs') {
+         const { instrument } = await import('node-server-lens');
+         instrument({ ...options });
+       }
+     }
+     Then add 'node-server-lens' to serverExternalPackages in next.config
+     (Next.js 14: experimental.serverComponentsExternalPackages).
+   - Fastify, Koa, Hapi, plain http/https, or any other Node server: at the very top of the entry file,
+     before the server starts, call require('node-server-lens').instrument({ ...options })
+     (or the ESM import equivalent).
+   - Not Node.js (Python, Go, PHP, Ruby, Java, .NET...): do not install the npm package. Add a small
+     middleware that records method, route pattern, path, status, duration in ms, client IP and timestamp
+     for each request, batches them, and POSTs them every 5 seconds to `${SERVER_LENS_HUB_URL}/api/ingest`
+     with the header "Authorization: Bearer ${SERVER_LENS_KEY}", using the JSON format in the
+     "HTTP ingest API" section of the docs. Only run it when both variables are set, and never let a
+     failed POST break a request.
+4. Options to pass (Node.js):
+   - name: this project's name
+   - auth: { username: process.env.SERVER_LENS_USER, password: process.env.SERVER_LENS_PASS },
+     only when both variables are set (otherwise leave auth out)
+   - hub: { url: process.env.SERVER_LENS_HUB_URL, key: process.env.SERVER_LENS_KEY },
+     only when SERVER_LENS_HUB_URL is set
+5. Add SERVER_LENS_USER, SERVER_LENS_PASS, SERVER_LENS_HUB_URL and SERVER_LENS_KEY with empty values to
+   .env.example (create it if missing). Never commit real secrets.
+6. Start the app, request /server-lens, and confirm it returns HTTP 200. Tell me the dashboard URL and
+   which files you changed.
 ```
 
-or from a clone:
+<details>
+<summary>What the prompt sets up</summary>
 
-```bash
-SERVER_LENS_KEY=your-secret SERVER_LENS_USER=admin SERVER_LENS_PASS=change-me npm run hub
-```
+- **Node.js apps** get the embedded dashboard at `/server-lens`, plus hub reporting once you set `SERVER_LENS_HUB_URL` and `SERVER_LENS_KEY`.
+- **Other languages** get a small reporter that sends data to your hub.
+- Login is enabled as soon as you set `SERVER_LENS_USER` and `SERVER_LENS_PASS`.
+- Nothing secret is written to the code; values come from environment variables.
 
-Then point your servers at it (next section). Click **+ Add server** in the dashboard at any time to see copy-paste snippets with your hub URL filled in.
+Always review the changes before you commit them.
+</details>
 
-## Connecting servers
+## 🖥 What you get
 
-All agent options are listed in the [configuration reference](#configuration-reference). Keep the key in an environment variable (`SERVER_LENS_KEY`), never in code.
+| Page | What it shows |
+| --- | --- |
+| **Servers** *(hub)* | Every connected server with status (online, degraded, offline, down), requests in the last hour, average latency and error rate. Add or remove servers from the UI. |
+| **Overview** | Total requests, average response time, 5xx error rate and uptime, each with hour-over-hour change, plus the traffic chart and status codes. |
+| **Server Info** | Hostname, IPv4/IPv6 addresses with copy buttons, port, PID, runtime, OS, CPU, memory, environment, uptime and load average. Live charts for CPU, memory, event-loop lag and system memory. |
+| **Traffic** | Request volume with **1h · 24h · Week · Month · Year** filters. Hover a bar for its count, average latency and errors. |
+| **Status Codes** | Share of successful (2xx/3xx), client error (4xx) and server error (5xx) responses, plus recent requests. |
+| **Live Logs** | Everything your app prints with `console.log / info / warn / error / debug`, streamed live. Search with highlighting, level filters, pause, clear and download. |
+| **API Endpoints** | Every route with calls, share of traffic, avg / p95 / max latency, errors and last call. Sorted by **most called**; also by slowest, most errors, recently called or name. `/users/42` and `/users/43` are grouped as `/users/:id`. |
+| **Requests** | The latest requests with method, path, status, duration and client IP. Search and an "errors only" filter. |
 
-### Express / Connect / plain `http`
+Also included: a `/health` endpoint for load balancers, optional login, uptime checks with down/recovery alerts in the logs, auto-reconnect, and a mobile layout.
+
+## 🧭 How it works
+
+<p align="center">
+  <img src="docs/images/architecture.svg" alt="Servers send data to the Server Lens hub; you watch it live in the dashboard" width="100%">
+</p>
+
+- The **agent** (this npm package) runs inside your Node app. It times every request, captures console output and samples CPU, memory and event-loop lag. It can show its own dashboard, report to a hub, or both.
+- The **hub** is a small standalone server. It receives data from agents and other languages, checks URLs for uptime, saves history to a JSON file and serves the multi-server dashboard.
+
+## 🔌 Connect your servers
+
+Keep keys and passwords in environment variables, never in code. Every option is listed in the [reference](#agent-options).
+
+<details open>
+<summary><b>Express · Connect · NestJS (Express adapter) · plain Node http</b></summary>
 
 ```js
 const serverLens = require('node-server-lens');
 
 app.use(serverLens({
-  name: 'orders-api',                       // shown in the hub
-  hub: { url: 'https://lens.example.com', key: process.env.SERVER_LENS_KEY },
-  // dashboard: false,                      // report to the hub only
+  name: 'orders-api',
+  auth: { username: 'admin', password: process.env.SERVER_LENS_PASS },          // protect /server-lens
+  hub: { url: 'https://lens.example.com', key: process.env.SERVER_LENS_KEY },  // optional: report to a hub
 }));
 ```
 
@@ -143,19 +155,20 @@ const http = require('http');
 const lens = require('node-server-lens')();
 
 http.createServer((req, res) => lens(req, res, () => {
-  // your handler
-  res.end('ok');
+  res.end('ok'); // your handler
 })).listen(3000);
 ```
 
-With Express, routes are grouped by their pattern (`/users/:id`). Elsewhere, numeric, UUID and long hex path segments are replaced with `:id`.
+ESM works too: `import serverLens from 'node-server-lens'`.
+</details>
 
-### Next.js
+<details>
+<summary><b>Next.js</b></summary>
 
-Works with `next start` and `next dev` (Node runtime, App or Pages router).
+Works with `next start` and `next dev` (Node.js runtime, App or Pages router).
 
 1. `npm install node-server-lens`
-2. Create `instrumentation.ts` (or `.js`) at the project root (or in `src/`):
+2. Create `instrumentation.ts` in the project root (or in `src/` if you use it):
 
 ```ts
 export async function register() {
@@ -163,8 +176,8 @@ export async function register() {
     const { instrument } = await import('node-server-lens');
     instrument({
       name: 'web',
-      hub: { url: 'https://lens.example.com', key: process.env.SERVER_LENS_KEY! },
-      auth: { username: 'admin', password: process.env.LENS_PASSWORD! }, // for the embedded /server-lens page
+      auth: { username: 'admin', password: process.env.SERVER_LENS_PASS! },
+      hub: { url: 'https://lens.example.com', key: process.env.SERVER_LENS_KEY! }, // optional
     });
   }
 }
@@ -177,11 +190,13 @@ module.exports = { serverExternalPackages: ['node-server-lens'] };
 // Next.js 14: module.exports = { experimental: { serverComponentsExternalPackages: ['node-server-lens'] } };
 ```
 
-Pages and API routes are recorded; `/_next/*` assets are ignored. The embedded dashboard is also served at `/server-lens` on your Next.js app. Edge runtime routes are not captured (they don't run in Node).
+Pages and API routes are recorded and `/_next/*` assets are skipped. The dashboard is served at `/server-lens` on your Next.js app. Routes on the Edge runtime aren't captured, because they don't run in Node.
+</details>
 
-### Fastify, Koa, NestJS, Hapi (any Node server)
+<details>
+<summary><b>Fastify · Koa · Hapi · any other Node server</b></summary>
 
-`instrument()` hooks into Node's `http`/`https` servers, so it works with any framework without touching your routes. Call it once, before your server starts:
+`instrument()` hooks into Node's own `http`/`https` servers, so it works with any framework without touching your routes. Call it once, before the server starts:
 
 ```js
 require('node-server-lens').instrument({
@@ -189,18 +204,20 @@ require('node-server-lens').instrument({
   hub: { url: 'https://lens.example.com', key: process.env.SERVER_LENS_KEY },
 });
 
-// ...then start Fastify / Koa / Nest as usual
+// ...then start Fastify / Koa / Hapi as usual
 ```
+</details>
 
-NestJS on the Express adapter can also use `app.use(serverLens())` in `main.ts`.
+<details>
+<summary><b>Any website or API, no code (uptime checks)</b></summary>
 
-### Any URL, no code (uptime checks)
+In the hub, open **Servers → + Add server → Any URL** and enter a name and a health-check URL. The hub requests it every 30 seconds (change with `--check`) and tracks availability %, response time, status codes, and down/recovery events. Works for any stack, static sites and third-party APIs.
+</details>
 
-In the hub, open **Servers → + Add server → Any URL**, give it a name and a health-check URL. The hub requests it every 30 seconds (configurable with `--check`) and tracks availability %, response time, status codes and down/recovery events. Works for any stack, static sites and third-party APIs.
+<details>
+<summary><b>Python · Go · PHP · Ruby · Java (HTTP ingest API)</b></summary>
 
-### Python, Go, PHP, Java, Ruby… (HTTP ingest API)
-
-Send JSON to the hub from any language. Batch it (for example every 5 seconds):
+Send batches of JSON to the hub, for example every 5 seconds:
 
 ```bash
 curl -X POST https://lens.example.com/api/ingest \
@@ -223,7 +240,7 @@ import os, time, threading, requests
 from flask import Flask, request, g
 
 app = Flask(__name__)
-HUB, KEY, buf = "https://lens.example.com/api/ingest", os.environ["SERVER_LENS_KEY"], []
+HUB, KEY, buf = os.environ["SERVER_LENS_HUB_URL"] + "/api/ingest", os.environ["SERVER_LENS_KEY"], []
 
 @app.before_request
 def start(): g.t = time.time()
@@ -249,37 +266,47 @@ def flush():
 threading.Thread(target=flush, daemon=True).start()
 ```
 
+<a id="ingest-schema"></a>
+
 | Field | Type | Notes |
 | --- | --- | --- |
-| `id` | string, required | `[A-Za-z0-9_.-]{1,64}`, stable per server |
+| `id` | string, required | `[A-Za-z0-9_.-]{1,64}`, the same on every report |
 | `name` | string | display name |
 | `info` | object | `hostname`, `runtime`, `platform`, `arch`, `cpuModel`, `env`, `port`, `pid`, `cpus`, `totalMem`, `startedAt`, `uptime`, `osUptime`, `ips[]` |
 | `sample` | object | latest stats: `cpu` (%), `sysCpu` (%), `rss`, `heapUsed`, `freeMem` (bytes), `lag` (ms), `load` ([1, 5, 15]) |
-| `requests` | array (≤10,000) | `ts` (ms epoch), `method`, `route`, `path`, `status`, `ms`, `ip` |
-| `logs` | array (≤2,000) | `ts`, `level` (`debug`/`info`/`warn`/`error`), `msg` |
+| `requests` | array, ≤ 10,000 | `ts` (ms epoch), `method`, `route`, `path`, `status`, `ms`, `ip` |
+| `logs` | array, ≤ 2,000 | `ts`, `level` (`debug` / `info` / `warn` / `error`), `msg` |
 
-A server shows as **offline** if it hasn't reported for 20 seconds.
+A server shows as **offline** when it hasn't reported for 20 seconds.
+</details>
 
-### Custom loggers (pino, winston)
+<details>
+<summary><b>Other loggers (pino, winston…)</b></summary>
 
-`console.*` is captured automatically. To forward another logger:
+`console.*` is captured automatically. To forward another logger, call `lens.log(level, ...args)`:
 
 ```js
 const lens = serverLens();
 app.use(lens);
 lens.log('warn', 'disk usage at', 91, '%');
-
-// pino: a tiny destination
-const logger = require('pino')({}, { write: (line) => { const o = JSON.parse(line); lens.log(o.level >= 50 ? 'error' : o.level >= 40 ? 'warn' : 'info', o.msg); process.stdout.write(line); } });
 ```
+</details>
 
-## Hosting the hub
+## 🚀 Host the hub
 
-The hub is a single Node process that stores history in one JSON file. Give it a persistent disk, a key and a login, and put it behind HTTPS.
-
-### Docker
+The hub is one Node process that saves history to one JSON file. Give it a **persistent disk**, an **ingest key** and a **login**, and put it behind **HTTPS**.
 
 ```bash
+npx node-server-lens --port 4000 --key "$(openssl rand -hex 24)" --user admin --pass 'change-me'
+```
+
+Click **+ Add server** in the dashboard at any time for copy-paste snippets with your hub URL filled in.
+
+<details open>
+<summary><b>Docker</b></summary>
+
+```bash
+git clone https://github.com/Sathishram2000/Server-Lens.git && cd Server-Lens
 docker build -t server-lens .
 docker run -d --name server-lens -p 4000:4000 \
   -e SERVER_LENS_KEY=your-long-random-key \
@@ -304,8 +331,10 @@ services:
 volumes:
   lens-data:
 ```
+</details>
 
-### VPS with PM2 + Nginx (HTTPS)
+<details>
+<summary><b>VPS with PM2 + Nginx (HTTPS)</b></summary>
 
 ```bash
 git clone https://github.com/Sathishram2000/Server-Lens.git && cd Server-Lens
@@ -317,7 +346,7 @@ SERVER_LENS_KEY=... SERVER_LENS_USER=admin SERVER_LENS_PASS=... \
 pm2 save && pm2 startup
 ```
 
-Nginx (WebSocket upgrade headers are required for live updates):
+Nginx needs the WebSocket upgrade headers for live updates:
 
 ```nginx
 server {
@@ -334,15 +363,17 @@ server {
 }
 ```
 
-Then `sudo certbot --nginx -d lens.example.com` for a free TLS certificate. Run only **one** hub process (no PM2 cluster mode): history lives in that process.
+Then run `sudo certbot --nginx -d lens.example.com` for a free TLS certificate. Run only **one** hub process (not PM2 cluster mode), because history lives in that process.
+</details>
 
-### Render / Railway / Fly.io
+<details>
+<summary><b>Render · Railway · Fly.io · any container platform</b></summary>
 
 Any platform that runs a Docker image or a Node process and supports WebSockets works:
 
 | Setting | Value |
 | --- | --- |
-| Build | `npm ci --omit=dev` (or use the included `Dockerfile`) |
+| Build | `npm ci --omit=dev`, or use the included `Dockerfile` |
 | Start | `node bin/server-lens.js` |
 | Env vars | `SERVER_LENS_KEY`, `SERVER_LENS_USER`, `SERVER_LENS_PASS`, `SERVER_LENS_DATA=/data/server-lens-data.json` |
 | Disk / volume | mount at `/data` so history survives deploys |
@@ -350,90 +381,97 @@ Any platform that runs a Docker image or a Node process and supports WebSockets 
 
 `PORT` is read from the environment, which these platforms set for you. Without a persistent disk the hub still works, but history resets on each deploy.
 
-Serverless platforms (Vercel functions, AWS Lambda) are not a good fit for the **hub**, which needs a long-running process and a disk. Apps deployed there can still be watched with a URL monitor or the ingest API.
+Serverless platforms (Vercel functions, AWS Lambda) aren't a good fit for the **hub**, which needs a long-running process and a disk. Apps deployed there can still be watched with an uptime check or the ingest API.
+</details>
 
-## Configuration reference
+## 📖 Reference
 
-### Agent: `serverLens(options)` / `instrument(options)`
+<a id="agent-options"></a>
+
+<details>
+<summary><b>Agent options</b>: <code>serverLens(options)</code> and <code>instrument(options)</code></summary>
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `path` | `'/server-lens'` | Where the embedded dashboard is served |
-| `auth` | none | `{ username, password }` for basic auth, or `(req) => boolean` |
-| `dashboard` | `true` | `false` to disable the embedded dashboard (hub reporting only) |
-| `hub` | none | `{ url, key, id?, name?, interval? }`, report to a hub |
+| `auth` | none | `{ username, password }` for a login, or `(req) => boolean` |
+| `dashboard` | `true` | `false` turns off the embedded dashboard (hub reporting only) |
+| `hub` | none | `{ url, key, id?, name?, interval? }` to report to a hub |
 | `name` | hostname | Display name |
 | `title` | `'Server Lens'` | Dashboard title |
 | `captureConsole` | `true` | Capture `console.*` into live logs |
-| `ignore` | `[]` | Path prefixes or RegExps not to record (`instrument` also ignores `/_next/`, `/favicon.ico`) |
-| `interval` | `2000` | Live update interval (ms) |
+| `ignore` | `[]` | Path prefixes or RegExps not to record (`instrument` also skips `/_next/` and `/favicon.ico`) |
+| `interval` | `2000` | Live update interval in ms |
 | `maxLogs` | `1000` | Log lines kept in memory |
-| `maxRoutes` | `500` | Distinct endpoints tracked (extra ones are grouped as `METHOD *`) |
+| `maxRoutes` | `500` | Distinct endpoints tracked; extras are grouped as `METHOD *` |
 | `maxRecent` | `100` | Recent requests kept |
 
-Returned middleware also has: `attach(server)`, `log(level, ...args)`, `snapshot()`, `close()`.
+The returned middleware also has `attach(server)`, `log(level, ...args)`, `snapshot()` and `close()`. TypeScript types are included.
+</details>
 
-### Hub: `server-lens` CLI
+<details>
+<summary><b>Hub options</b>: <code>npx node-server-lens</code></summary>
 
-| Flag | Env | Default |
+| Flag | Environment variable | Default |
 | --- | --- | --- |
 | `--port` | `PORT` | `4000` |
 | `--host` | `HOST` | `0.0.0.0` |
-| `--key` | `SERVER_LENS_KEY` | random per run (printed) |
+| `--key` | `SERVER_LENS_KEY` | random for each run (printed at start) |
 | `--user` / `--pass` | `SERVER_LENS_USER` / `SERVER_LENS_PASS` | none (open) |
 | `--data` | `SERVER_LENS_DATA` | `./server-lens-data.json` |
-| `--check` | `SERVER_LENS_CHECK` | `30` (seconds between URL checks) |
+| `--check` | `SERVER_LENS_CHECK` | `30` seconds between uptime checks |
 | `--title` | `SERVER_LENS_TITLE` | `Server Lens` |
 
-Programmatic: `const { createHub } = require('node-server-lens'); createHub({ key, auth, dataFile }).listen(4000);`
+From code: `const { createHub } = require('node-server-lens'); createHub({ key, auth, dataFile }).listen(4000);`
+</details>
 
-## HTTP API
+<details>
+<summary><b>HTTP API</b></summary>
 
-Paths are relative to the dashboard (`/server-lens` for the agent, `/` for the hub).
+Paths are relative to the dashboard: `/server-lens` for the agent, `/` for the hub.
 
 | Method & path | Auth | Description |
 | --- | --- | --- |
 | `GET /health` | none | `{ status, uptime, timestamp }` for load balancers |
-| `GET /api/snapshot?server=<id>` | dashboard | Everything the dashboard shows, as JSON |
-| `GET /api/servers` | dashboard | Server list with status and last-hour stats |
-| `GET /api/logs?server=<id>` | dashboard | Buffered log lines |
-| `POST /api/ingest` | `Bearer <key>` | Hub only: push data ([schema](#python-go-php-java-ruby-http-ingest-api)) |
-| `POST /api/monitors` | dashboard | Hub only: `{ name, url }` adds a URL monitor |
-| `DELETE /api/servers/<id>` | dashboard | Hub only: remove a server and its history |
-| `WS /ws?token=…` | page token | Live stream used by the UI |
+| `GET /api/snapshot?server=<id>` | login | Everything the dashboard shows, as JSON |
+| `GET /api/servers` | login | Server list with status and last-hour stats |
+| `GET /api/logs?server=<id>` | login | Buffered log lines |
+| `POST /api/ingest` | `Bearer <key>` | Hub only: push data ([format](#ingest-schema)) |
+| `POST /api/monitors` | login | Hub only: `{ name, url }` adds an uptime check |
+| `DELETE /api/servers/<id>` | login | Hub only: removes a server and its history |
+| `WS /ws?token=…` | page token | The live stream the dashboard uses |
+</details>
 
-## Security
+## 🔒 Security
 
-- **Set a login** (`auth` / `SERVER_LENS_USER` + `SERVER_LENS_PASS`). Logs and server details can contain sensitive data. The agent prints a warning when `NODE_ENV=production` and no auth is set.
-- **Use HTTPS** in front of the hub; basic auth and the ingest key travel in headers.
-- The ingest key is compared in constant time; payloads are size-limited (4 MB), validated and truncated; route cardinality is capped so URL scanners can't exhaust memory.
-- The live socket needs a random per-process token that is only embedded in the authenticated page.
-- URL monitors make the hub send requests to URLs that logged-in users enter. Only give dashboard access to people you trust, and keep the hub off networks with sensitive internal services if that matters to you.
+- **Turn on the login** (`auth`, or `SERVER_LENS_USER` + `SERVER_LENS_PASS` on the hub). Logs and server details can contain sensitive data. The agent prints a warning when `NODE_ENV=production` and no login is set.
+- **Use HTTPS** in front of the hub, because the login and the ingest key travel in request headers.
+- The ingest key is checked in constant time. Payloads are size-limited (4 MB), validated and truncated, and the number of tracked routes is capped so URL scanners can't use up memory.
+- The live connection needs a random per-process token that only appears in the logged-in page.
+- Uptime checks make the hub request URLs that logged-in users enter. Only give dashboard access to people you trust.
 
-## Limitations
+## ⚠️ Limitations
 
-- Agent data lives in memory; restart the app and its embedded dashboard starts fresh. Use the hub for long-term history.
-- Under Node `cluster` / PM2 cluster mode, each worker is reported separately (give each a distinct `hub.id`, or run a URL monitor).
-- The hub stores data in a JSON file: great for tens of servers, not built for thousands.
-- p95 latency is computed from the last 200 requests per endpoint.
+- The embedded dashboard keeps data in memory, so it starts fresh when the app restarts. Use the hub for long-term history.
+- In Node `cluster` / PM2 cluster mode, each worker reports separately. Give each one its own `hub.id`, or use an uptime check.
+- The hub stores data in one JSON file: fine for tens of servers, not built for thousands.
+- p95 latency is calculated from the last 200 requests of each endpoint.
 
-## Development
+## 🛠 Development
 
 ```bash
 npm install
-npm run demo   # hub + 2 agents + URL monitor on http://localhost:4000
-npm test       # node:test suite
+npm run demo   # hub + 2 sample APIs + uptime check at http://localhost:4000
+npm test
 ```
 
-Project layout:
-
 ```
-bin/server-lens.js   hub CLI
+bin/server-lens.js   hub command line
 src/index.js         agent: middleware, instrument(), hub reporter
-src/hub.js           hub: ingest, URL monitors, persistence
-src/dashboard.js     UI + JSON API + WebSocket for one or many servers
-src/metrics.js       counters, minute/hour buckets, ranges
-src/source.js        local / remote / URL server sources
+src/hub.js           hub: ingest, uptime checks, saving history
+src/dashboard.js     dashboard page, JSON API and WebSocket
+src/metrics.js       counters and minute/hour history
+src/source.js        local, remote and URL servers
 src/logs.js          console capture and log buffer
 public/index.html    the whole dashboard UI (no build step)
 example/             demo scripts
@@ -443,4 +481,4 @@ Issues and pull requests are welcome.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) © Sathish Ramasamy
