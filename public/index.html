@@ -283,14 +283,6 @@ dialog input.in{width:100%;padding:12px 16px;border-radius:14px;border:1px solid
 dialog input.in:focus{border-color:rgba(211,127,246,.6)}
 .btn.primary{background:linear-gradient(180deg,#e09cff,#b866e6);color:#160a1c;border:0;font-weight:500}
 .dlg-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
-.onboard-only{display:none}
-#addDlg.onboard .onboard-only{display:flex}
-#addDlg.onboard [data-close]{display:none}
-.welcome{align-items:center;gap:8px;color:var(--green);font-size:14px;margin-bottom:10px}
-.onboard-foot{align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
-.onboard-foot .muted{display:flex;align-items:center;gap:10px;font-size:14px}
-.dot.wait{animation:blink 1.4s ease-in-out infinite}
-@keyframes blink{50%{opacity:.25}}
 .formerr{color:var(--red);font-size:14px;margin-top:10px;min-height:1em}
 @media (max-width:1280px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.row2,.srv{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px){
@@ -469,9 +461,8 @@ dialog input.in:focus{border-color:rgba(211,127,246,.6)}
 </div>
 
 <dialog id="addDlg">
-  <div class="onboard-only welcome"><span class="dot ok"></span>Your hub is running</div>
-  <h3 id="dlgTitle">Connect a server</h3>
-  <p class="muted" id="dlgSub">Pick how this server should report to the hub.</p>
+  <h3>Connect a server</h3>
+  <p class="muted">Pick how this server should report to the hub.</p>
   <div class="seg" id="addTabs"><button data-t="node" class="on">Node.js / Express</button><button data-t="next">Next.js</button><button data-t="url">Any URL</button><button data-t="api">Other languages</button></div>
   <div data-p="node">
     <div class="step">1 · Install the agent</div><pre>npm install node-server-lens</pre>
@@ -496,10 +487,6 @@ dialog input.in:focus{border-color:rgba(211,127,246,.6)}
     <pre id="snipApi"></pre>
   </div>
   <div class="dlg-foot" id="dlgFoot"><button class="btn" data-close>Done</button></div>
-  <div class="onboard-only onboard-foot">
-    <span class="muted"><span class="dot pending wait"></span>Waiting for your first server… this closes by itself once it reports in.</span>
-    <a class="btn primary" href="https://github.com/Sathishram2000/Node-Server-Lens#-connect-your-servers" target="_blank" rel="noopener">Open setup guide <svg><use href="#i-right"/></svg></a>
-  </div>
 </dialog>
 
 <script>
@@ -921,22 +908,7 @@ $('addTabs').addEventListener('click', (e) => {
   $('addDlg').querySelectorAll('[data-p]').forEach((p) => (p.hidden = p.dataset.p !== b.dataset.t));
   $('dlgFoot').hidden = b.dataset.t === 'url';
 });
-$('addDlg').addEventListener('click', (e) => { if (!onboarding && (e.target.closest('[data-close]') || e.target === $('addDlg'))) $('addDlg').close(); });
-$('addDlg').addEventListener('cancel', (e) => { if (onboarding) e.preventDefault(); }); // Escape can't dismiss first-run setup
-
-/* ---------- first run: nothing connected yet ---------- */
-let onboarding = false;
-function checkOnboarding(s) {
-  const none = CFG.hub && s.servers && s.servers.every((x) => x.id === 'hub');
-  if (none === onboarding) return;
-  onboarding = none;
-  const d = $('addDlg');
-  d.classList.toggle('onboard', none);
-  $('dlgTitle').textContent = none ? 'Connect your first server' : 'Connect a server';
-  $('dlgSub').textContent = none ? 'Nothing is reporting to this hub yet. Pick your stack below, or open the setup guide for every option.' : 'Pick how this server should report to the hub.';
-  if (none) { toggleMenu(false); if (!d.open) d.showModal(); }
-  else { if (d.open) d.close(); const first = s.servers.find((x) => x.id !== 'hub'); if (first && s.id === 'hub') select(first.id); } // jump to the server that just connected
-}
+$('addDlg').addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target === $('addDlg')) $('addDlg').close(); });
 $('urlForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('mErr').textContent = '';
@@ -951,7 +923,6 @@ function apply(s) {
   if (snap && snap.id !== s.id) { ipsKey = ''; hoverIdx = null; }
   snap = s;
   renderFleet(s);
-  checkOnboarding(s);
   renderHeader(s); renderTraffic(); renderDonut(s); renderServer(s); renderApis(); renderRecent();
 }
 function setConn(on, txt) {
