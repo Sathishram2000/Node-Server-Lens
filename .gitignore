@@ -6,3 +6,6 @@ server-lens-data.json*
 .env
 .env.*
 !.env.example
+
+# local demo video project (HyperFrames), not part of the package
+demo-video/
