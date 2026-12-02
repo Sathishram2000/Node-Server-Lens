@@ -121,7 +121,7 @@ Add Server Lens monitoring (npm package "node-server-lens", docs: https://github
 <details>
 <summary>What the prompt sets up</summary>
 
-- The app reports to your hub as soon as `SERVER_LENS_HUB_URL` and the login are set. It appears in the hub's server switcher under `SERVER_LENS_NAME` if set, else its `package.json` name, else the hostname. Change the value and restart the app to rename it in the hub.
+- The app reports to your hub as soon as `SERVER_LENS_HUB_URL` and the login are set. It appears in the hub's server list under `SERVER_LENS_NAME` if set, else its `package.json` name, else the hostname. Change the value and restart the app to rename it in the hub.
 - **Other languages** get a small reporter that sends data to your hub.
 - Nothing secret is written to the code; values come from environment variables.
 
@@ -132,7 +132,7 @@ Always review the changes before you commit them.
 
 | Page | What it shows |
 | --- | --- |
-| **Server switcher** *(hub)* | Click the server name at the top right to see every connected server with its status (online, degraded, offline, down), requests in the last hour, latency and error rate. Pick one to switch; you stay on the page you're on. **Disconnect** a server from the same menu (with confirmation): the hub refuses its reports and deletes its history until you click **Reconnect**. |
+| **Server list** *(hub)* | A row of server cards at the top of every page shows each server's status (online, degraded, offline, down), requests in the last hour, latency and error rate. Only real servers are listed: the hub records its own traffic in the background but doesn't show itself, and with no servers yet the page says so. Click a card to switch; you stay on the page you're on. Hover a card to **Disconnect** it (with confirmation): the hub refuses its reports and deletes its history until you click **Reconnect** on its card. |
 | **Overview** | Total requests, average response time, 5xx error rate and uptime, each with hour-over-hour change, plus the traffic chart and status codes. |
 | **Server Info** | Hostname, IPv4/IPv6 addresses with copy buttons, port, PID, runtime, OS, CPU, memory, environment, uptime and load average. Live charts for CPU, memory, event-loop lag and system memory. |
 | **Traffic** | Request volume with **1h · 24h · Week · Month · Year** filters. Hover a bar for its count, average latency and errors. |
@@ -141,7 +141,7 @@ Always review the changes before you commit them.
 | **API Endpoints** | Every route with calls, share of traffic, avg / p95 / max latency, errors and last call. Sorted by **most called**; also by slowest, most errors, recently called or name. `/users/42` and `/users/43` are grouped as `/users/:id`. |
 | **Requests** | The latest requests with method, path, status, duration and client IP. Search and an "errors only" filter. |
 
-Also included: the server menu shows where history is stored (MongoDB, or a local-file warning), a styled sign-in page with 7-day sessions and a sign-out button, a `/health` endpoint for load balancers, uptime checks with down/recovery alerts in the logs, auto-reconnect, and a mobile layout.
+Also included: the server list shows where history is stored (MongoDB, or a local-file warning), a styled sign-in page with 7-day sessions and a sign-out button, a `/health` endpoint for load balancers, uptime checks with down/recovery alerts in the logs, auto-reconnect, and a mobile layout.
 
 ## 🧭 How it works
 
@@ -211,7 +211,7 @@ require('node-server-lens').instrument();
 <details>
 <summary><b>Any website or API, no code (uptime checks)</b></summary>
 
-In the hub, click the server name at the top right, then **+ Add server → Any URL** and enter a name and a health-check URL. The hub requests it every 30 seconds (change with `--check`) and tracks availability %, response time, status codes, and down/recovery events. Works for any stack, static sites and third-party APIs.
+In the hub, click **+ Add server** in the server list, then **Any URL** and enter a name and a health-check URL. The hub requests it every 30 seconds (change with `--check`) and tracks availability %, response time, status codes, and down/recovery events. Works for any stack, static sites and third-party APIs.
 </details>
 
 <details>
@@ -316,7 +316,7 @@ SERVER_LENS_MONGO_URL=mongodb+srv://user:pass@cluster0.example.mongodb.net/serve
 
 Running the hub from a clone of this repo? Use `npm install --no-save mongodb` there instead, so the driver isn't added to the package's own dependencies.
 
-The database name comes from the URL path (`server_lens` if there is none). The Docker image already includes the driver. Existing history in `server-lens-data.json` is not copied into MongoDB; the hub starts with empty history there. The hub prints which storage it uses at startup, and the server menu in the dashboard shows it too. If MongoDB can't be reached at startup, the hub exits instead of starting empty, so it never overwrites your saved history.
+The database name comes from the URL path (`server_lens` if there is none). The Docker image already includes the driver. Existing history in `server-lens-data.json` is not copied into MongoDB; the hub starts with empty history there. The hub prints which storage it uses at startup, and the server list in the dashboard shows it too. If MongoDB can't be reached at startup, the hub exits instead of starting empty, so it never overwrites your saved history.
 
 ```bash
 npx node-server-lens            # reads ./.env
@@ -324,7 +324,7 @@ npx node-server-lens            # reads ./.env
 npx node-server-lens --port 4000 --user admin --pass 'change-me'
 ```
 
-Click the server name at the top right, then **+ Add server**, at any time for copy-paste snippets with your hub URL filled in.
+Click **+ Add server** in the server list at the top of the dashboard at any time for copy-paste snippets with your hub URL filled in.
 
 <details open>
 <summary><b>Docker</b></summary>

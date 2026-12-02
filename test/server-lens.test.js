@@ -148,6 +148,7 @@ test('disconnect blocks a server until it is reconnected', async () => {
   await new Promise((r) => hub.listen(0, r));
   const url = `http://127.0.0.1:${hub.server.address().port}`;
   assert.strictEqual(hub.ingest({ id: 'shop', name: 'Shop' })[0], 200);
+  hub.ingest({ id: 'blog', name: 'Blog' }); // the snapshot needs one connected server (the hub never lists itself)
   assert.strictEqual((await fetch(`${url}/api/servers/shop`, { method: 'DELETE' })).status, 200);
   assert.strictEqual(hub.sources.has('shop'), false);
   assert.strictEqual(hub.ingest({ id: 'shop', name: 'Shop' })[0], 410); // refused, not re-created
@@ -157,7 +158,7 @@ test('disconnect blocks a server until it is reconnected', async () => {
   assert.strictEqual((await fetch(`${url}/api/servers/shop/reconnect`, { method: 'POST' })).status, 200);
   assert.strictEqual(hub.ingest({ id: 'shop', name: 'Shop' })[0], 200);
   assert.strictEqual(hub.sources.has('shop'), true);
-  hub.close();
+  await hub.close();
 });
 
 test('mongodb storage keeps history across hub restarts', async () => {

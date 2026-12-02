@@ -25,9 +25,9 @@ function createHub(opts = {}) {
   const blocked = new Map(); // disconnected agent id -> { id, name, at }: their reports are refused until reconnected
   const rank = (s) => (s.health() === 'offline' || s.health() === 'down' ? 1 : 0);
   const connected = () => [...sources.values()].filter((s) => s !== self);
-  // Live servers first. The hub's own entry only shows until a first server connects, so the page is never empty.
-  const list = () => { const c = connected().sort((a, b) => rank(a) - rank(b)); return c.length ? c : [self]; };
-  const get = (id) => (id === self.id && connected().length ? undefined : sources.get(id));
+  // Live servers first. The hub still records its own traffic in the background but never lists itself.
+  const list = () => connected().sort((a, b) => rank(a) - rank(b));
+  const get = (id) => (id === self.id ? undefined : sources.get(id));
   const dash = createDashboard({ base, title: opts.title || 'Server Lens', auth: opts.auth, interval: opts.interval, hub: true, storage: () => storage, sources: { list, get, disconnected: () => [...blocked.values()] } });
   dash.watch(self);
 

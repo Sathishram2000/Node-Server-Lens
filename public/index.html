@@ -262,14 +262,17 @@ td.path{font-family:var(--mono);font-size:14px;max-width:380px;overflow:hidden;t
 
 /* ---------- server switcher (hub mode) ---------- */
 .switcher{position:relative;min-width:0}
-button.who{cursor:default;text-align:left}
-.hub button.who{cursor:pointer}
-.hub button.who:hover,button.who[aria-expanded="true"]{border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.05)}
-.who .chev{width:14px;height:14px;color:var(--muted);flex:none;transition:transform .2s}
-button.who[aria-expanded="true"] .chev{transform:rotate(180deg)}
-.menu{position:absolute;right:0;top:calc(100% + 10px);z-index:40;width:400px;max-width:calc(100vw - 32px);max-height:min(70vh,560px);overflow:auto;padding:8px;border-radius:22px;border:1px solid var(--line2);background:linear-gradient(180deg,#1c1c1f,#151517);box-shadow:0 30px 60px rgba(0,0,0,.6)}
-.menu-h{display:flex;align-items:center;justify-content:space-between;padding:10px 14px 8px;color:var(--muted);font-size:13px;letter-spacing:.04em;text-transform:uppercase}
-.srvrow{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 14px;border-radius:14px;cursor:pointer;border:1px solid transparent}
+.fleetbar{margin:-12px 0 24px}
+#emptyState{padding:56px 32px;text-align:center}
+#emptyState h2{font-size:28px;font-weight:300;letter-spacing:-.02em;margin-bottom:10px}
+#emptyState p{color:var(--muted);font-size:15px;line-height:1.55;max-width:520px;margin:0 auto 22px}
+body.empty main>section[data-pages]{display:none!important}
+.fleet-h{display:flex;align-items:center;gap:10px;margin-bottom:12px;color:var(--muted);font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+.fleet-h .menu-store{margin-left:auto;padding:0;text-transform:none;letter-spacing:0}
+.fleet-row{display:flex;gap:12px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+#fleet,#discList{display:contents}
+.srvrow,.discrow{flex:0 0 300px}
+.srvrow{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px 16px;border-radius:18px;cursor:pointer;border:1px solid var(--line2);background:rgba(255,255,255,.025)}
 .srvrow:hover,.srvrow:focus-visible{background:rgba(255,255,255,.05)}
 .srvrow.sel{background:rgba(211,127,246,.09);border-color:rgba(211,127,246,.35)}
 .srvrow .nm{display:flex;align-items:center;gap:8px;font-size:15px;min-width:0}
@@ -285,8 +288,7 @@ button.who[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .srvrow:hover .disc,.srvrow:focus-within .disc{opacity:1;pointer-events:auto}
 .srvrow:hover .st,.srvrow:focus-within .st{opacity:0}
 @media (hover:none){.disc{opacity:1;pointer-events:auto;position:static;transform:none;grid-column:2/4;justify-self:start;margin-top:8px}.srvrow:hover .st,.srvrow:focus-within .st{opacity:1}}
-.menu-sub{padding:14px 14px 6px;color:var(--muted);font-size:12px;letter-spacing:.04em;text-transform:uppercase;border-top:1px solid var(--line);margin-top:6px}
-.discrow{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px}
+.discrow{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:18px;border:1px dashed var(--line2);opacity:.75}
 .discrow .nm{flex:1;min-width:0;font-size:14px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .discrow .nm small{display:block;font-size:12px;color:var(--dim)}
 .recon{padding:6px 12px;border-radius:999px;border:1px solid var(--line2);color:var(--text);font-size:13px;flex:none}
@@ -298,9 +300,9 @@ button.who[aria-expanded="true"] .chev{transform:rotate(180deg)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 .btn.danger{background:linear-gradient(180deg,#ff7b8c,#e5485c);color:#1c0a0d;border:0;font-weight:500}
 .btn.danger:hover{filter:brightness(1.06)}
-.menu-add{display:block;width:100%;margin-top:6px;padding:12px;border-radius:14px;border:1px dashed var(--line2);color:var(--muted);font-size:15px}
+.menu-add{flex:0 0 auto;padding:12px 22px;border-radius:18px;border:1px dashed var(--line2);color:var(--muted);font-size:15px;white-space:nowrap}
 .menu-add:hover{color:var(--text);border-color:rgba(255,255,255,.25)}
-.menu-store{display:flex;gap:8px;align-items:flex-start;padding:12px 6px 4px;color:var(--muted);font-size:12px;line-height:1.45}
+.menu-store{display:flex;gap:8px;align-items:flex-start;color:var(--muted);font-size:12px;line-height:1.45}
 .menu-store .dot{flex:none;margin-top:4px}
 .menu-store code{color:var(--text)}
 .dot.down,.dot.offline{background:var(--red)} .dot.pending{background:var(--dim)} .dot.degraded{background:var(--amber)}
@@ -384,22 +386,27 @@ dialog input.in:focus{border-color:rgba(211,127,246,.6)}
   <main id="top">
     <header class="top">
       <h1><button class="iconbtn" id="showSide" aria-label="Show sidebar"><svg width="16" height="16"><use href="#i-right"/></svg></button><span id="pageTitle">Overview</span></h1>
-      <div class="switcher" id="switcher">
-        <button class="who" id="who" aria-haspopup="true" aria-expanded="false" title="Switch server">
-          <span class="avatar" id="avatar">··</span>
-          <span class="host" id="host">Connecting…</span>
-          <span class="conn"><span class="dot" id="connDot"></span><span id="connTxt">Offline</span></span>
-          <svg class="chev" id="whoChev" hidden><use href="#i-chev"/></svg>
-        </button>
-        <div class="menu" id="srvMenu" hidden>
-          <div class="menu-h"><span>Servers</span><span class="badge flat" id="fleetCount"></span></div>
-          <div id="fleet" role="listbox" aria-label="Servers"></div>
-          <div id="discList"></div>
-          <button class="menu-add" id="addBtn">+ Add server</button>
-          <div class="menu-store" id="storeNote" hidden></div>
-        </div>
+      <div class="who" id="who">
+        <span class="avatar" id="avatar">··</span>
+        <span class="host" id="host">Connecting…</span>
+        <span class="conn"><span class="dot" id="connDot"></span><span id="connTxt">Offline</span></span>
       </div>
     </header>
+
+    <section class="fleetbar" id="fleetBar" aria-label="Servers" hidden>
+      <div class="fleet-h"><span>Servers</span><span class="badge flat" id="fleetCount"></span><div class="menu-store" id="storeNote" hidden></div></div>
+      <div class="fleet-row">
+        <div id="fleet" role="listbox" aria-label="Servers" aria-orientation="horizontal"></div>
+        <div id="discList"></div>
+        <button class="menu-add" id="addBtn">+ Add server</button>
+      </div>
+    </section>
+
+    <section class="card" id="emptyState" hidden>
+      <h2>No servers connected yet</h2>
+      <p>Add <code>node-server-lens</code> to an app with this hub's URL and login, or watch any URL. Servers show up here as soon as they report in.</p>
+      <button class="btn" id="emptyAdd">+ Add server</button>
+    </section>
 
     <section class="grid kpis" aria-label="Key metrics" data-pages="dashboard traffic">
       <div class="card kpi"><div class="lbl">Total Requests</div><div class="val"><span class="num" id="kReq">–</span><span id="kReqB"></span></div></div>
@@ -906,17 +913,8 @@ addEventListener('hashchange', route);
 if (CFG.signOut) { $('signOut').hidden = false; $('signOut').action = `${CFG.base}/logout`; }
 
 /* ---------- server switcher ---------- */
-const menu = $('srvMenu');
-function toggleMenu(open = menu.hidden) {
-  if (!CFG.hub) return;
-  menu.hidden = !open;
-  $('who').setAttribute('aria-expanded', String(open));
-  if (open) (menu.querySelector('.srvrow.sel') || menu.querySelector('.srvrow'))?.focus();
-}
-if (CFG.hub) { document.body.classList.add('hub'); $('whoChev').hidden = false; }
-$('who').addEventListener('click', () => toggleMenu());
-document.addEventListener('click', (e) => { if (!menu.hidden && !e.target.closest('#switcher')) toggleMenu(false); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { toggleMenu(false); $('who').focus(); } });
+const menu = $('fleetBar');
+if (CFG.hub) { document.body.classList.add('hub'); menu.hidden = false; }
 
 /* ---------- data flow ---------- */
 const snapSeen = (s) => (s.servers || []).find((x) => x.id === s.id)?.lastSeen;
@@ -932,7 +930,7 @@ function renderFleet(s) {
       ${x.id !== 'hub' ? `<button class="disc" data-rm="${esc(x.id)}" data-name="${esc(x.name)}" data-kind="${esc(x.kind)}" aria-label="Disconnect ${esc(x.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v8M6.3 7.3a8 8 0 1 0 11.4 0"/></svg>Disconnect</button>` : ''}
     </div>`).join('');
   const off = s.disconnected || [];
-  $('discList').innerHTML = off.length ? `<div class="menu-sub">Disconnected</div>` + off.map((d) => `<div class="discrow"><div class="nm">${esc(d.name)}<small>${esc(d.id)} · ${ago(d.at)}</small></div><button class="recon" data-recon="${esc(d.id)}" data-name="${esc(d.name)}">Reconnect</button></div>`).join('') : '';
+  $('discList').innerHTML = off.map((d) => `<div class="discrow"><div class="nm">${esc(d.name)}<small>Disconnected · ${ago(d.at)}</small></div><button class="recon" data-recon="${esc(d.id)}" data-name="${esc(d.name)}">Reconnect</button></div>`).join('');
   const st = { mongodb: ['ok', 'History is stored in MongoDB.'],
     file: ['degraded', 'No database: history is in a local file and is lost on restart if the disk isn\'t persistent. Set <code>SERVER_LENS_MONGO_URL</code> to keep it.'],
     memory: ['down', 'Not saved: all data is gone after a restart.'] }[s.storage];
@@ -942,7 +940,6 @@ function renderFleet(s) {
 }
 function select(id) {
   if (!ws || ws.readyState !== 1) return;
-  toggleMenu(false);
   if (snap && snap.id === id) return;
   try { localStorage.setItem('sl-server', id); } catch {}
   ws.send(JSON.stringify({ type: 'subscribe', id }));
@@ -956,7 +953,7 @@ $('fleet').addEventListener('click', async (e) => {
       title: `Disconnect ${name}?`,
       body: kind === 'url'
         ? `The hub stops checking this URL and <b>deletes its history</b>.`
-        : `The hub stops accepting data from this server and <b>deletes its history</b>. The app keeps running; it just stops reporting here. You can reconnect it later from this menu.`,
+        : `The hub stops accepting data from this server and <b>deletes its history</b>. The app keeps running; it just stops reporting here. You can reconnect it later from the server list.`,
       ok: 'Disconnect',
     });
     if (!ok) return;
@@ -971,7 +968,7 @@ $('fleet').addEventListener('click', async (e) => {
 $('fleet').addEventListener('keydown', (e) => {
   const c = e.target.closest('[data-sid]'); if (!c || e.target.closest('button')) return;
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(c.dataset.sid); }
-  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); (e.key === 'ArrowDown' ? c.nextElementSibling : c.previousElementSibling)?.focus(); }
+  else if (/^Arrow(Down|Up|Left|Right)$/.test(e.key)) { e.preventDefault(); (/Down|Right/.test(e.key) ? c.nextElementSibling : c.previousElementSibling)?.focus(); }
 });
 
 $('discList').addEventListener('click', async (e) => {
@@ -989,7 +986,6 @@ function confirmUI({ title, body, ok }) {
   $('cfTitle').textContent = title;
   $('cfBody').innerHTML = body; // body is our own fixed text; names go through textContent in the title
   $('cfOk').textContent = ok;
-  toggleMenu(false);
   d.showModal();
   $('cfCancel').focus();
   return new Promise((resolve) => {
@@ -1029,8 +1025,9 @@ $('snipApi').textContent = `curl -X POST ${hubUrl}/api/ingest \\
     "requests": [{ "ts": 1733040000000, "method": "GET", "route": "/invoices/:id", "status": 200, "ms": 18 }],
     "logs": [{ "ts": 1733040000000, "level": "info", "msg": "invoice sent" }]
   }'`;
-function openAdd() { toggleMenu(false); $('addDlg').showModal(); }
+function openAdd() { $('addDlg').showModal(); }
 $('addBtn').addEventListener('click', openAdd);
+$('emptyAdd').addEventListener('click', openAdd);
 $('addTabs').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   [...$('addTabs').children].forEach((x) => x.classList.toggle('on', x === b));
@@ -1054,6 +1051,14 @@ function apply(s) {
   renderFleet(s);
   renderHeader(s); renderTraffic(); renderDonut(s); renderServer(s); renderApis(); renderRecent();
 }
+function showEmpty(d) {
+  document.body.classList.toggle('empty', !!d);
+  $('emptyState').hidden = !d;
+  if (!d) return;
+  snap = null;
+  $('host').textContent = 'No servers'; $('avatar').textContent = '··';
+  renderFleet({ ...d, id: null });
+}
 function setConn(on, txt) {
   $('connDot').className = 'dot ' + (on ? 'ok' : 'bad');
   $('connTxt').textContent = txt || (on ? 'Live' : 'Offline');
@@ -1070,7 +1075,8 @@ function connect() {
   ws.onopen = () => { retry = 0; setConn(true); };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.type === 'init') { loadCleared(m.data.snapshot.id); logs = m.data.logs.filter((l) => l.ts > clearedAt).slice(-1000); renderLogs(); apply(m.data.snapshot); }
+    if (m.type === 'empty') showEmpty(m.data);
+    else if (m.type === 'init') { showEmpty(null); loadCleared(m.data.snapshot.id); logs = m.data.logs.filter((l) => l.ts > clearedAt).slice(-1000); renderLogs(); apply(m.data.snapshot); }
     else if (m.type === 'snapshot') apply(m.data);
     else if (m.type === 'log') addLog(m.data);
   };
@@ -1081,7 +1087,7 @@ function connect() {
     if (retry > 2) {
       fetch(API, { cache: 'no-store' }).then((r) => {
         if (r.ok || r.status === 401) location.reload(); // restarted (stale token) or session expired → reload / login
-        else if (r.status === 404) stopRetrying(); // this app no longer serves the dashboard (e.g. it now reports to a hub)
+        else if (r.status === 404 && !CFG.hub) stopRetrying(); // this app no longer serves the dashboard (e.g. it now reports to a hub)
       }).catch(() => {});
     }
     setTimeout(() => { if (!gone) connect(); }, Math.min(10000, 500 * 2 ** retry));
@@ -1090,7 +1096,7 @@ function connect() {
 renderLogs();
 route();
 const API = `${CFG.base}/api/snapshot`;
-fetch(API, { cache: 'no-store' }).then((r) => r.json()).then((s) => { if (!snap) apply(s); }).catch(() => {});
+fetch(API, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((s) => { if (s && !snap) apply(s); }).catch(() => {});
 connect();
 })();
 </script>

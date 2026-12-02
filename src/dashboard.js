@@ -122,7 +122,11 @@ function createDashboard({ base, title = 'Server Lens', auth, interval = 2000, h
 
   function subscribe(ws, id) {
     const src = sources.get(id) || sources.list()[0];
-    if (!src) return;
+    if (!src) { // hub with no servers yet: send the empty list so the page can say so
+      ws.srcId = undefined;
+      if (hub) send(ws, { type: 'empty', data: { servers: [], disconnected: sources.disconnected ? sources.disconnected() : [], storage: storage ? storage() : null } });
+      return;
+    }
     ws.srcId = src.id;
     send(ws, { type: 'init', data: { snapshot: snapshot(src), logs: src.logs.entries } });
   }
